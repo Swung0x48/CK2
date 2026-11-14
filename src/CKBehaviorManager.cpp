@@ -4,10 +4,11 @@
 #include "CKDebugContext.h"
 #include "CKStateChunk.h"
 #include "CKCharacter.h"
+#include "CKProfileTimer.h"
 
 CKERROR CKBehaviorManager::Execute(float delta) {
     VxTimeProfiler totalProfiler;
-    VxTimeProfiler behaviorProfiler;
+    CKProfileTimer behaviorProfiler; // started by its first Reset, under profiling
 
     // Setup execution context
     m_Context->m_DeferDestroyObjects = TRUE;
