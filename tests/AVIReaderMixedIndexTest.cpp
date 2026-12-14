@@ -1,5 +1,6 @@
+#include "XBuffer.h"
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -15,7 +16,7 @@ struct AviMixedIndexFile {
     std::filesystem::path Path;
     AviMixedIndexFile(const AviReaderTestData &a) {
         static unsigned sequence=0; char name[80]; std::snprintf(name,sizeof(name),"avi-continuation-%p-%u.avi",this,++sequence);
-        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(Path.string().c_str(),"wb"); EXPECT_NE(nullptr,f);
+        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(XPathText(Path).CStr(),"wb"); EXPECT_NE(nullptr,f);
         if(f) { EXPECT_EQ(a.Size,std::fwrite(a.Data,1,a.Size,f)); EXPECT_EQ(0,std::fclose(f)); }
     }
     ~AviMixedIndexFile() { std::error_code error; std::filesystem::remove(Path,error); }
@@ -24,7 +25,7 @@ struct AviMixedIndexReader {
     CKMovieReader *Reader;
     AviMixedIndexReader() { CKGet_AviReader_PluginInfo(0); Reader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0)); }
     ~AviMixedIndexReader() { Reader->Release(); }
-    CKERROR Open(const AviMixedIndexFile &file) { return Reader->OpenFile(const_cast<char*>(file.Path.string().c_str())); }
+    CKERROR Open(const AviMixedIndexFile &file) { return Reader->OpenFile(const_cast<char*>(XPathText(file.Path).CStr())); }
     CKMovieProperties *Frame(int frame) { CKMovieProperties *p=nullptr; EXPECT_EQ(CK_OK,Reader->ReadFrame(frame,&p)); return p; }
 };
 class AVIReaderMixedIndexTest : public ::testing::Test {
@@ -97,9 +98,9 @@ TEST_F(AVIReaderMixedIndexTest, MissingMustUseIndexFailsInsteadOfGuessingOrder) 
     AviMixedIndexData a; a.Make(14); AviMixedIndexFile file(a); AviMixedIndexReader reader; EXPECT_NE(CK_OK,reader.Open(file));
 }
 TEST_F(AVIReaderMixedIndexTest, OpenDmlAndClassicChooseIndependentlyPerStream) {
-    AviMixedIndexData a; a.TwoStreams(); AviMixedIndexFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));
+    AviMixedIndexData a; a.TwoStreams(); AviMixedIndexFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));
     ASSERT_EQ(2,demuxer.GetStreamCount()); for(int stream=0;stream<2;++stream) {
-        EXPECT_EQ(3,demuxer.GetFrameCount(stream)); for(int f=2;f>=0;--f) { std::vector<uint8_t> bytes; ASSERT_TRUE(demuxer.ReadFrameData(stream,f,bytes)); ASSERT_EQ(16,bytes.size()); EXPECT_EQ((f+1)*32+stream*7,bytes[0]); }
+        EXPECT_EQ(3,demuxer.GetFrameCount(stream)); for(int f=2;f>=0;--f) { XBuffer<uint8_t> bytes; ASSERT_TRUE(demuxer.ReadFrameData(stream,f,bytes)); ASSERT_EQ(16,bytes.Size()); EXPECT_EQ((f+1)*32+stream*7,bytes[0]); }
     }
 }
 TEST_F(AVIReaderMixedIndexTest, WrongOwnerHeaderIndexCannotReturnAnotherStreamsPixels) {
@@ -111,15 +112,15 @@ TEST_F(AVIReaderMixedIndexTest, CorruptIndexDoesNotPoisonReopen) {
 }
 TEST_F(AVIReaderMixedIndexTest, BitmapConsumerRetainsRecoveredClassicSlots) {
     AviMixedIndexData a; a.Make(1); AviMixedIndexFile file(a); CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str()))); EXPECT_EQ(3,bitmap.GetSlotCount());
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr()))); EXPECT_EQ(3,bitmap.GetSlotCount());
     ASSERT_TRUE(bitmap.SetCurrentSlot(1)); EXPECT_EQ(0xff404040u,bitmap.GetPixel(0,0)); ASSERT_TRUE(bitmap.SetCurrentSlot(2)); EXPECT_EQ(0xff606060u,bitmap.GetPixel(1,1));
 }
 
 TEST_F(AVIReaderMixedIndexTest, RecoveredAvixRleRetainsDeltaHistoryAndPaletteTiming) { Avix(0,1); }
 TEST_F(AVIReaderMixedIndexTest, RecoveredAvixRleRetainsDroppedSlotAfterBadStandardEntry) { Avix(1,1); }
 TEST_F(AVIReaderMixedIndexTest, CorruptFirstStreamCanScanWhileSecondUsesClassic) {
-    AviMixedIndexData a; a.TwoStreams(true); AviMixedIndexFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));
-    for(int stream=0;stream<2;++stream) { EXPECT_EQ(3,demuxer.GetFrameCount(stream)); std::vector<uint8_t> bytes; ASSERT_TRUE(demuxer.ReadFrameData(stream,2,bytes)); EXPECT_EQ(96+stream*7,bytes[0]); }
+    AviMixedIndexData a; a.TwoStreams(true); AviMixedIndexFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));
+    for(int stream=0;stream<2;++stream) { EXPECT_EQ(3,demuxer.GetFrameCount(stream)); XBuffer<uint8_t> bytes; ASSERT_TRUE(demuxer.ReadFrameData(stream,2,bytes)); EXPECT_EQ(96+stream*7,bytes[0]); }
 }
 TEST_F(AVIReaderMixedIndexTest, ActualBadPayloadRemainsAReadErrorWithoutDeletingTime) {
     AviReaderTestData a; a.Start(24,0); const uint8_t good[16]={32,32,32,32,32,32,0,0,32,32,32,32,32,32,0,0};
@@ -132,7 +133,7 @@ TEST_F(AVIReaderMixedIndexTest, DestroyedMovieChunkBoundaryFailsWithoutGuessingB
 
 TEST_F(AVIReaderMixedIndexTest, MustUseAudioLengthCountsSamplesInsteadOfIndexedChunks) {
     AviMixedIndexData a; a.TwoStreams(false,false,true); a.Word(44,0x30); AviMixedIndexFile file(a); AviDemuxer demuxer;
-    ASSERT_TRUE(demuxer.Open(file.Path.string().c_str())); EXPECT_EQ(1,demuxer.FindFirstAudioStream()); EXPECT_EQ(24,demuxer.GetStreamInfo(1)->totalFrames);
+    ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr())); EXPECT_EQ(1,demuxer.FindFirstAudioStream()); EXPECT_EQ(24,demuxer.GetStreamInfo(1)->totalFrames);
     EXPECT_EQ(3,demuxer.GetFrameCount(0)); EXPECT_EQ(3,demuxer.GetFrameCount(1));
-    std::vector<uint8_t> bytes; ASSERT_TRUE(demuxer.ReadFrameData(1,2,bytes)); EXPECT_EQ(103,bytes[0]);
+    XBuffer<uint8_t> bytes; ASSERT_TRUE(demuxer.ReadFrameData(1,2,bytes)); EXPECT_EQ(103,bytes[0]);
 }

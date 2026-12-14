@@ -1,12 +1,11 @@
+#include "XBuffer.h"
 #include <gtest/gtest.h>
 #include "CKAll.h"
 
-#include <vector>
-
 namespace {
-std::vector<CK_ID> executions;
+XBuffer<CK_ID> executions;
 int Record(const CKBehaviorContext &ctx) {
-    executions.push_back(ctx.Behavior->GetID());
+    executions.PushBack(ctx.Behavior->GetID());
     return CKBR_OK;
 }
 int Trigger(const CKBehaviorContext &ctx) {
@@ -19,7 +18,7 @@ protected:
     void SetUp() override {
         ASSERT_EQ(CK_OK, CKStartUp());
         ASSERT_EQ(CK_OK, CKCreateContext(&Context, nullptr, 0, 0));
-        executions.clear();
+        executions.Clear();
     }
     void TearDown() override { CKCloseContext(Context); CKShutdown(); }
     CKBehavior *Node(int priority = 0) {
@@ -59,10 +58,10 @@ TEST_F(CKBehaviorAccessTest, ChildMovesPreservePriorityOwnershipAndExecutionOrde
     ASSERT_EQ(CK_OK, graph->MoveSubBehavior(3, 1));
     EXPECT_EQ(first, graph->GetSubBehavior(1));
     ASSERT_EQ(CK_OK, graph->MoveSubBehavior(2, 2));
-    std::vector<CK_ID> expected;
+    XBuffer<CK_ID> expected;
     for (int i = 0; i < graph->GetSubBehaviorCount(); ++i) {
         CKBehavior *node = graph->GetSubBehavior(i);
-        expected.push_back(node->GetID());
+        expected.PushBack(node->GetID());
         node->Activate();
     }
     graph->Activate();
@@ -111,7 +110,7 @@ TEST_F(CKBehaviorAccessTest, PendingActivationTracksQueueCompletionAndRemoval) {
     EXPECT_FALSE(link->IsActivationPending());
     graph->Execute(.016f);
     EXPECT_FALSE(link->IsActivationPending());
-    EXPECT_EQ(1u, executions.size());
+    EXPECT_EQ(1u, executions.Size());
     source->Activate(); graph->Activate(); graph->Execute(.016f);
     ASSERT_TRUE(link->IsActivationPending());
     EXPECT_EQ(link, graph->RemoveSubBehaviorLink(link));

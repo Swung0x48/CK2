@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -15,7 +15,7 @@ struct AviDmlPaletteFile {
     std::filesystem::path Path;
     AviDmlPaletteFile(const AviReaderTestData &a) {
         static unsigned sequence=0;char name[80];std::snprintf(name,sizeof(name),"avi-dml-palette-%p-%u.avi",this,++sequence);
-        Path=std::filesystem::temp_directory_path()/name;FILE *f=std::fopen(Path.string().c_str(),"wb");EXPECT_NE(nullptr,f);
+        Path=std::filesystem::temp_directory_path()/name;FILE *f=std::fopen(XPathText(Path).CStr(),"wb");EXPECT_NE(nullptr,f);
         if(f){EXPECT_EQ(a.Size,std::fwrite(a.Data,1,a.Size,f));EXPECT_EQ(0,std::fclose(f));}
     }
     ~AviDmlPaletteFile(){std::error_code e;std::filesystem::remove(Path,e);}
@@ -24,7 +24,7 @@ struct AviDmlPaletteReader {
     CKMovieReader *Reader;
     AviDmlPaletteReader(){CKGet_AviReader_PluginInfo(0);Reader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0));}
     ~AviDmlPaletteReader(){Reader->Release();}
-    CKERROR Open(const AviDmlPaletteFile &f){return Reader->OpenFile(const_cast<char*>(f.Path.string().c_str()));}
+    CKERROR Open(const AviDmlPaletteFile &f){return Reader->OpenFile(const_cast<char*>(XPathText(f.Path).CStr()));}
 };
 class AVIReaderOpenDmlPaletteTest : public ::testing::Test {
 protected:
@@ -90,13 +90,13 @@ TEST_F(AVIReaderOpenDmlPaletteTest,FailedOpenThenReopenClearsPendingPaletteIndex
 }
 TEST_F(AVIReaderOpenDmlPaletteTest,BitmapConsumerReadsEditedPaletteFrames){
     AviOpenDmlPaletteData a;a.Make(DmlPaletteSuper|DmlVideoSuper|DmlReverse);AviDmlPaletteFile file(a);CKBitmapData b;
-    ASSERT_TRUE(b.LoadMovieFile(XString(file.Path.string().c_str())));EXPECT_EQ(3,b.GetSlotCount());
+    ASSERT_TRUE(b.LoadMovieFile(XString(XPathText(file.Path).CStr())));EXPECT_EQ(3,b.GetSlotCount());
     ASSERT_TRUE(b.SetCurrentSlot(0));EXPECT_EQ(0xffffff00u,b.GetPixel(0,0));EXPECT_EQ(0xffff0000u,b.GetPixel(0,1));
     ASSERT_TRUE(b.SetCurrentSlot(1));EXPECT_EQ(0xff0000ffu,b.GetPixel(0,0));EXPECT_EQ(0xff00ff00u,b.GetPixel(0,1));
 }
 TEST_F(AVIReaderOpenDmlPaletteTest,SeparateStreamsKeepTheirOwnPaletteLists){
     AviOpenDmlPaletteData a;a.TwoStreams();AviDmlPaletteFile file(a);AviDmlPaletteReader r;ASSERT_EQ(CK_OK,r.Open(file));
-    Pixels(r.Reader,2,2);Pixels(r.Reader,0,0);AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));
+    Pixels(r.Reader,2,2);Pixels(r.Reader,0,0);AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));
     EXPECT_EQ(3,demuxer.GetFrameCount(0));EXPECT_EQ(3,demuxer.GetFrameCount(1));uint32_t colors[256];
     ASSERT_TRUE(demuxer.GetFramePalette(1,0,colors));EXPECT_EQ(0xffffff00u,colors[1]);EXPECT_EQ(0xff0000ffu,colors[2]);
     ASSERT_TRUE(demuxer.GetFramePalette(1,2,colors));EXPECT_EQ(0xffff0000u,colors[1]);EXPECT_EQ(0xff00ff00u,colors[2]);
@@ -104,7 +104,7 @@ TEST_F(AVIReaderOpenDmlPaletteTest,SeparateStreamsKeepTheirOwnPaletteLists){
 TEST_F(AVIReaderOpenDmlPaletteTest,OtherStreamBadPaletteReferenceRemainsLocal){
     AviOpenDmlPaletteData a;a.TwoStreams();unsigned clone=a.Movi-88;clone/=2;
     a.Word(a.PaletteIndex+clone+32,a.Read(a.PaletteIndex+32));AviDmlPaletteFile file(a);AviDmlPaletteReader r;ASSERT_EQ(CK_OK,r.Open(file));
-    Pixels(r.Reader,1,1);AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));uint32_t colors[256];
+    Pixels(r.Reader,1,1);AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));uint32_t colors[256];
     ASSERT_TRUE(demuxer.GetFramePalette(1,1,colors));EXPECT_EQ(0xffffff00u,colors[1]);EXPECT_EQ(0xff00ff00u,colors[2]);
 }
 TEST_F(AVIReaderOpenDmlPaletteTest,BadFinalPaletteSegmentKeepsEntireVideoTimeline){

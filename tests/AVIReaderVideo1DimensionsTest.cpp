@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -21,7 +21,7 @@ struct AviVideo1DimensionsFile {
         char name[96];
         std::snprintf(name, sizeof(name), "avi-video1-dimensions-%p-%u.avi", this, ++sequence);
         Path = std::filesystem::temp_directory_path() / name;
-        FILE *file = std::fopen(Path.string().c_str(), "wb");
+        FILE *file = std::fopen(XPathText(Path).CStr(), "wb");
         EXPECT_NE(nullptr, file);
         if (file) {
             EXPECT_EQ(data.Size, std::fwrite(data.Data, 1, data.Size, file));
@@ -39,7 +39,7 @@ struct AviVideo1DimensionsReader {
     }
     ~AviVideo1DimensionsReader() { Reader->Release(); }
     CKERROR Open(const AviVideo1DimensionsFile &file) {
-        return Reader->OpenFile(const_cast<char *>(file.Path.string().c_str()));
+        return Reader->OpenFile(const_cast<char *>(XPathText(file.Path).CStr()));
     }
 };
 
@@ -129,7 +129,7 @@ TEST_F(AVIReaderVideo1DimensionsTest, SixteenBitRemaindersRemainUnsupported) {
 
 TEST_F(AVIReaderVideo1DimensionsTest, DecoderKeepsPaddedStrideAndBufferGuards) {
     avi::AviStreamInfo info; info.width = info.height = 5; info.bitsPerPixel = 8;
-    info.palette.push_back(0xff204080u); info.palette.push_back(0xffff0000u);
+    info.palette.PushBack(0xff204080u); info.palette.PushBack(0xffff0000u);
     Msvideo1FrameDecoder decoder(info);
     alignas(4) uint8_t output[8 + 24 * 5 + 8];
     std::memset(output, 0xcd, sizeof(output));
@@ -159,7 +159,7 @@ TEST_F(AVIReaderVideo1DimensionsTest, TruncatedOddDeltaFailsAndEarlierFrameCanRe
 TEST_F(AVIReaderVideo1DimensionsTest, BitmapConsumerOwnsOddSurfaceAndUsesLogicalTopRow) {
     AviReaderTestData data; MakeAviVideo1Dimensions(data, 5, 5);
     AviVideo1DimensionsFile file(data); CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str())));
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr())));
     EXPECT_EQ(0xff204080u, bitmap.GetPixel(0, 0));
     EXPECT_EQ(0xff204080u, bitmap.GetPixel(4, 4));
     EXPECT_EQ(0xffff0000u, bitmap.GetPixel(0, 4));

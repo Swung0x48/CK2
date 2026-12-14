@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -15,7 +15,7 @@ struct AviApertureFile {
     std::filesystem::path Path;
     AviApertureFile(const AviReaderTestData &a) {
         static unsigned sequence=0; char name[80]; std::snprintf(name,sizeof(name),"avi-continuation-%p-%u.avi",this,++sequence);
-        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(Path.string().c_str(),"wb"); EXPECT_NE(nullptr,f);
+        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(XPathText(Path).CStr(),"wb"); EXPECT_NE(nullptr,f);
         if(f) { EXPECT_EQ(a.Size,std::fwrite(a.Data,1,a.Size,f)); EXPECT_EQ(0,std::fclose(f)); }
     }
     ~AviApertureFile() { std::error_code error; std::filesystem::remove(Path,error); }
@@ -24,7 +24,7 @@ struct AviApertureReader {
     CKMovieReader *Reader;
     AviApertureReader() { CKGet_AviReader_PluginInfo(0); Reader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0)); }
     ~AviApertureReader() { Reader->Release(); }
-    CKERROR Open(const AviApertureFile &file) { return Reader->OpenFile(const_cast<char*>(file.Path.string().c_str())); }
+    CKERROR Open(const AviApertureFile &file) { return Reader->OpenFile(const_cast<char*>(XPathText(file.Path).CStr())); }
     CKMovieProperties *Frame(int frame) { CKMovieProperties *p=nullptr; EXPECT_EQ(CK_OK,Reader->ReadFrame(frame,&p)); return p; }
 };
 
@@ -103,12 +103,12 @@ TEST_F(AVIReaderApertureTest, ReversedAvi1StorageRetainsDescriptorDestination) {
 TEST_F(AVIReaderApertureTest, UnequalJpegHeightsKeepMissingFieldRowsBlack) { Jpeg(6); }
 TEST_F(AVIReaderApertureTest, BitmapConsumerSeesUnionAndOpaqueBlackMargins) {
     AviApertureData a; a.Make(); AviApertureFile file(a); CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str()))); ASSERT_TRUE(bitmap.SetCurrentSlot(1));
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr()))); ASSERT_TRUE(bitmap.SetCurrentSlot(1));
     EXPECT_EQ(4,bitmap.GetWidth()); EXPECT_EQ(4,bitmap.GetHeight()); EXPECT_EQ(0xff212121u,bitmap.GetPixel(0,0));
     EXPECT_EQ(0xff000000u,bitmap.GetPixel(0,1)); EXPECT_EQ(0xff353535u,bitmap.GetPixel(3,3));
 }
 TEST_F(AVIReaderApertureTest, DecoderWritesBlackMarginsButPreservesStridePadding) {
-    AviApertureData a; a.Make(true,1); AviApertureFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));
+    AviApertureData a; a.Make(true,1); AviApertureFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));
     auto decoder=CreateFrameDecoder(*demuxer.GetStreamInfo(0)); ASSERT_NE(nullptr,decoder); uint8_t output[16*24]; std::memset(output,0xa5,sizeof(output));
     ASSERT_TRUE(decoder->Decode(a.Data+a.Index[0].Offset+8,a.Index[0].Size,4,16,output,24));
     for(int y=0;y<16;++y) { int margin=((15-y)&1)?0:3; const uint8_t *p=output+y*24+margin*4;

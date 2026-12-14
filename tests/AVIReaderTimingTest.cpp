@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <climits>
 #include <cstdio>
@@ -42,7 +42,7 @@ struct AviTimingFile {
     }
     ~AviTimingFile() { std::error_code ignored; std::filesystem::remove(Path, ignored); }
     void Write(const void *bytes, unsigned size) {
-        FILE *file = std::fopen(Path.string().c_str(), "wb");
+        FILE *file = std::fopen(XPathText(Path).CStr(), "wb");
         ASSERT_NE(nullptr, file);
         EXPECT_EQ(size, std::fwrite(bytes, 1, size, file));
         EXPECT_EQ(0, std::fclose(file));
@@ -57,7 +57,7 @@ struct AviTimingReader {
     }
     ~AviTimingReader() { Reader->Release(); }
     CKERROR Open(const AviTimingFile &file) {
-        return Reader->OpenFile(const_cast<char *>(file.Path.string().c_str()));
+        return Reader->OpenFile(const_cast<char *>(XPathText(file.Path).CStr()));
     }
 };
 
@@ -150,7 +150,7 @@ TEST_F(AVIReaderTimingTest, ClosedAndInvalidStreamDurationQueriesReturnZero) {
     AviReaderTestData data; MakeTimingAvi(data,1001,24000,12);
     AviTimingFile file(data); AviDemuxer demuxer;
     EXPECT_EQ(0,demuxer.GetDurationMs(0));
-    ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));
+    ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));
     EXPECT_EQ(0,demuxer.GetDurationMs(-1)); EXPECT_EQ(0,demuxer.GetDurationMs(1));
     EXPECT_EQ(501,demuxer.GetDurationMs(0)); demuxer.Close();
     EXPECT_EQ(0,demuxer.GetDurationMs(0));
@@ -158,7 +158,7 @@ TEST_F(AVIReaderTimingTest, ClosedAndInvalidStreamDurationQueriesReturnZero) {
 TEST_F(AVIReaderTimingTest, BitmapConsumerKeepsFractionalRateSlotsAndPixelIdentity) {
     AviReaderTestData data; MakeTimingAvi(data,1001,24000,12,true,0,true);
     AviTimingFile file(data); CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str())));
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr())));
     EXPECT_EQ(12,bitmap.GetSlotCount());
     ASSERT_TRUE(bitmap.SetCurrentSlot(11)); EXPECT_EQ(0xff998877u,bitmap.GetPixel(0,0));
     ASSERT_TRUE(bitmap.SetCurrentSlot(1)); EXPECT_EQ(0xff998877u,bitmap.GetPixel(0,0));

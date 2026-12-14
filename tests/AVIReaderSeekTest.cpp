@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -16,7 +16,7 @@ struct AviSeekFile {
     std::filesystem::path Path;
     explicit AviSeekFile(const AviReaderTestData &a) {
         static unsigned sequence = 0; char name[96]; std::snprintf(name,sizeof(name),"avi-seek-%p-%u.avi",this,++sequence);
-        Path = std::filesystem::temp_directory_path()/name; FILE *f = std::fopen(Path.string().c_str(),"wb"); EXPECT_NE(nullptr,f);
+        Path = std::filesystem::temp_directory_path()/name; FILE *f = std::fopen(XPathText(Path).CStr(),"wb"); EXPECT_NE(nullptr,f);
         if (f) { EXPECT_EQ(a.Size,std::fwrite(a.Data,1,a.Size,f)); EXPECT_EQ(0,std::fclose(f)); }
     }
     ~AviSeekFile() { std::error_code error; std::filesystem::remove(Path,error); }
@@ -25,7 +25,7 @@ struct AviSeekReader {
     CKMovieReader *Reader;
     AviSeekReader() { CKGet_AviReader_PluginInfo(0); Reader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0)); }
     ~AviSeekReader() { Reader->Release(); }
-    CKERROR Open(const AviSeekFile &file) { return Reader->OpenFile(const_cast<char*>(file.Path.string().c_str())); }
+    CKERROR Open(const AviSeekFile &file) { return Reader->OpenFile(const_cast<char*>(XPathText(file.Path).CStr())); }
 };
 class AVIReaderSeekTest : public ::testing::Test {
 protected:
@@ -86,7 +86,7 @@ TEST_F(AVIReaderSeekTest, Rle8AbsoluteKeyCountsWrittenPixels) { Check(2,SeekBadD
 TEST_F(AVIReaderSeekTest, Rle4AbsoluteKeyCountsWrittenPixels) { Check(3,SeekBadDelta|SeekAbsoluteRle); }
 TEST_F(AVIReaderSeekTest, BitmapConsumerCanSelectKeyframeBeyondDamage) {
     AviReaderTestData data; MakeAviSeek(data,1); AviSeekFile file(data); CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str())));
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr())));
     ASSERT_TRUE(bitmap.SetCurrentSlot(3)); EXPECT_EQ(0xff0000ffu,bitmap.GetPixel(0,0));
     ASSERT_TRUE(bitmap.SetCurrentSlot(0)); EXPECT_EQ(0xffff0000u,bitmap.GetPixel(0,0));
 }

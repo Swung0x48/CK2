@@ -1,8 +1,9 @@
+#include "XText.h"
+#include "XPathText.h"
 #include "CKAll.h"
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
-#include <string>
 
 namespace {
 void Require(bool ok, const char *what) { if (!ok) throw std::runtime_error(what); }
@@ -98,7 +99,7 @@ void Files(const std::filesystem::path &directory, bool write) {
     for (const char *extension : {"nmo", "cmo", "nms"}) {
         Context owned;
         auto *context = owned.value;
-        const auto path = (directory / (std::string("identity.") + extension)).string();
+        const auto path = XPathText((directory / (XText("identity.") + extension).CStr()));
         if (write) {
             auto *target = context->CreateObject(CKCID_OBJECT, "Identity target");
             auto *parameter = context->CreateCKParameterOut("Identity reference", CKPGUID_OBJECT);
@@ -107,13 +108,13 @@ void Files(const std::filesystem::path &directory, bool write) {
             Require(parameter->SetValue(&id) == CK_OK, "set object reference");
             context->SetFileWriteMode(static_cast<CK_FILE_WRITEMODE>(0));
             CKFile file(context);
-            Require(file.StartSave(path.c_str()) == CK_OK, "start save");
+            Require(file.StartSave(path.CStr()) == CK_OK, "start save");
             file.SaveObject(target); file.SaveObject(parameter);
             Require(file.EndSave() == CK_OK, "end save");
         } else {
             for (int i = 0; i < 17; ++i) Require(context->CreateObject(CKCID_OBJECT, "Offset"), "load offset");
             CKFile file(context);
-            Require(file.Load(path.c_str(), nullptr) == CK_OK, "load file");
+            Require(file.Load(path.CStr(), nullptr) == CK_OK, "load file");
             auto *target = context->GetObjectByName("Identity target");
             auto *parameter = CKParameter::Cast(context->GetObjectByName("Identity reference"));
             Require(target && parameter, "loaded file objects");
@@ -127,7 +128,7 @@ void Files(const std::filesystem::path &directory, bool write) {
 int main(int argc, char **argv) {
     try {
         Require(CKStartUp() == CK_OK, "startup");
-        if (argc == 3) Files(argv[2], std::string(argv[1]) == "--write");
+        if (argc == 3) Files(argv[2], XText(argv[1]) == "--write");
         else Trace();
         CKShutdown();
         return 0;

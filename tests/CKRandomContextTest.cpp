@@ -1,8 +1,8 @@
+#include "XBuffer.h"
 #include <gtest/gtest.h>
 #include "CKAll.h"
 #include <cstdlib>
 #include <thread>
-#include <vector>
 
 namespace {
 class CKRandomContextTest : public ::testing::Test {
@@ -44,7 +44,7 @@ TEST_F(CKRandomContextTest, IndependentThreadsReplaySeedsIncludingZeroAndAllBits
     const CKDWORD seeds[] = {0, 1, 10, 0xffffffffu};
     for (CKDWORD seed : seeds) {
         First->SetRandomSeed(seed); Second->SetRandomSeed(seed);
-        std::vector<int> expected(1024), first(1024), second(1024);
+        XBuffer<int> expected(1024), first(1024), second(1024);
         for (int &value : expected) value = First->Random();
         First->SetRandomSeed(seed);
         std::thread a([&] { for (int &value : first) value = First->Random(); });

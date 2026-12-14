@@ -1,9 +1,10 @@
+#include "XText.h"
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <limits>
-
 #include "CKBitmapReader.h"
 #include "../../Plugins/ImageReader/BmpReader.h"
 #include "../../Plugins/ImageReader/TgaReader.h"
@@ -322,7 +323,7 @@ static int WriterFileCase(int reader, int fault) {
     WriterSource(*p, pixels, 2, 1, 32, 8); bmp.m_BitDepth = tga.m_BitDepth = 32;
     int expected = owner.Reader->SaveMemory(&encoded.Data, p); EXPECT_GT(expected, 0);
     ImageWriterFault = fault;
-    int result = owner.Reader->SaveFile(const_cast<char *>(file.Path.string().c_str()), p);
+    int result = owner.Reader->SaveFile(const_cast<char *>(XPathText(file.Path).CStr()), p);
     ImageWriterFault = 0;
     EXPECT_EQ(1, ImageWriterWrites); EXPECT_EQ(1, ImageWriterCloses);
     EXPECT_EQ(static_cast<uintmax_t>(expected - (fault == 1 ? 1 : 0)), std::filesystem::file_size(file.Path));
@@ -330,7 +331,7 @@ static int WriterFileCase(int reader, int fault) {
     if (!fault) {
         CKBYTE bytes[128];
         if (expected >= static_cast<int>(sizeof(bytes))) { ADD_FAILURE() << "Unexpected test file size"; return 0; }
-        FILE *stream = std::fopen(file.Path.string().c_str(), "rb"); EXPECT_NE(nullptr, stream);
+        FILE *stream = std::fopen(XPathText(file.Path).CStr(), "rb"); EXPECT_NE(nullptr, stream);
         if (stream) { EXPECT_EQ(static_cast<size_t>(expected), std::fread(bytes, 1, expected, stream)); std::fclose(stream); }
         EXPECT_EQ(0, memcmp(bytes, encoded.Data, expected));
     }
@@ -353,8 +354,8 @@ TEST(CKBmpTgaSaveTest, OpenFailureReturnsZeroWithoutWritingOrClosingAnInvalidStr
         ImageWriterOwner owner(reader); BmpBitmapProperties bmp; TgaBitmapProperties tga;
         CKBitmapProperties *p = reader == 0 ? static_cast<CKBitmapProperties *>(&bmp) : &tga;
         WriterSource(*p, pixels, 1, 1, 32, 4); ImageWriterWrites = ImageWriterCloses = 0;
-        std::string path = std::filesystem::temp_directory_path().string();
-        EXPECT_EQ(0, owner.Reader->SaveFile(const_cast<char *>(path.c_str()), p));
+        XText path = XPathText(std::filesystem::temp_directory_path());
+        EXPECT_EQ(0, owner.Reader->SaveFile(const_cast<char *>(path.CStr()), p));
         EXPECT_EQ(0, ImageWriterWrites); EXPECT_EQ(0, ImageWriterCloses);
     }
 }

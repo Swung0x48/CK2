@@ -1,3 +1,4 @@
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstddef>
@@ -16,7 +17,7 @@ struct AviFormatFile {
         static unsigned sequence = 0;
         char name[96]; std::snprintf(name, sizeof(name), "avi-boundary-%p-%u.avi", this, ++sequence);
         Path = std::filesystem::temp_directory_path() / name;
-        FILE *file = std::fopen(Path.string().c_str(), "wb"); EXPECT_NE(nullptr, file);
+        FILE *file = std::fopen(XPathText(Path).CStr(), "wb"); EXPECT_NE(nullptr, file);
         if (file) {
             EXPECT_EQ(data.Size, std::fwrite(data.Data, 1, data.Size, file));
             EXPECT_EQ(0, std::fclose(file));
@@ -33,7 +34,7 @@ struct AviFormatReader {
     }
     ~AviFormatReader() { Reader->Release(); }
     CKERROR Open(const AviFormatFile &file) {
-        return Reader->OpenFile(const_cast<char *>(file.Path.string().c_str()));
+        return Reader->OpenFile(const_cast<char *>(XPathText(file.Path).CStr()));
     }
 };
 

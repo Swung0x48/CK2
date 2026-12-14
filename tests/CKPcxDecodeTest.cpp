@@ -1,8 +1,8 @@
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-
 #include "CKBitmapReader.h"
 #include "../../Plugins/ImageReader/PcxReader.h"
 
@@ -258,12 +258,12 @@ TEST(CKPcxDecodeTest, FileDecodeFailurePreservesThePreviousImageAndAllowsRetry) 
     void *pixels = before->m_Data;
     char name[96]; std::snprintf(name, sizeof(name), "ck-pcx-truncated-%p.pcx", &owner);
     std::filesystem::path path = std::filesystem::temp_directory_path() / name;
-    FILE *stream = std::fopen(path.string().c_str(), "wb");
+    FILE *stream = std::fopen(XPathText(path).CStr(), "wb");
     ASSERT_NE(nullptr, stream);
     size_t written = std::fwrite(bytes, 1, 129, stream);
     int closed = std::fclose(stream);
     ASSERT_EQ(129u, written); ASSERT_EQ(0, closed);
-    int result = owner.Reader->ReadFile(const_cast<char *>(path.string().c_str()), &after);
+    int result = owner.Reader->ReadFile(const_cast<char *>(XPathText(path).CStr()), &after);
     std::error_code error; std::filesystem::remove(path, error);
     EXPECT_EQ(CKBITMAPERROR_FILECORRUPTED, result);
     if (result != 0) EXPECT_EQ(pixels, after->m_Data);

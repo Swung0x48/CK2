@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
@@ -22,7 +22,7 @@ struct AviTimelineFile {
     }
     ~AviTimelineFile() { std::error_code ignored; std::filesystem::remove(Path, ignored); }
     void Write(const void *data, size_t size) {
-        FILE *file = std::fopen(Path.string().c_str(), "wb"); ASSERT_NE(nullptr, file);
+        FILE *file = std::fopen(XPathText(Path).CStr(), "wb"); ASSERT_NE(nullptr, file);
         EXPECT_EQ(size, std::fwrite(data, 1, size, file)); EXPECT_EQ(0, std::fclose(file));
     }
 };
@@ -105,7 +105,7 @@ struct AviTimelineReader {
     CKMovieReader *Reader;
     AviTimelineReader() { CKGet_AviReader_PluginInfo(0); Reader = static_cast<CKMovieReader *>(CKGet_AviReader_Reader(0)); }
     ~AviTimelineReader() { Reader->Release(); }
-    CKERROR Open(const AviTimelineFile &file) { return Reader->OpenFile(const_cast<char *>(file.Path.string().c_str())); }
+    CKERROR Open(const AviTimelineFile &file) { return Reader->OpenFile(const_cast<char *>(XPathText(file.Path).CStr())); }
     void Expect(unsigned frame, int picture, bool delta = false) {
         CKMovieProperties *properties = nullptr;
         ASSERT_EQ(CK_OK, Reader->ReadFrame(frame, &properties)) << frame;
@@ -200,7 +200,7 @@ TEST_F(AVIReaderTimelineTest, NonzeroStreamStartDoesNotOffsetLogicalFrameIndices
 }
 TEST_F(AVIReaderTimelineTest, BitmapConsumerRetainsDroppedSlotsAndCopiesTheRightPixels) {
     AviTimelineBytes bytes; bytes.Make(false, 10, true); AviTimelineFile file; file.Write(bytes.Data, bytes.Size);
-    CKBitmapData bitmap; ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str())));
+    CKBitmapData bitmap; ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr())));
     EXPECT_EQ(4, bitmap.GetSlotCount());
     const unsigned order[] = {3,1,2,0};
     for (unsigned frame : order) {

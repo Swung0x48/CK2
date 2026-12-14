@@ -1,8 +1,9 @@
+#include "XBuffer.h"
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <climits>
-#include <vector>
 #include <filesystem>
 #ifdef _WIN32
 #include <windows.h>
@@ -41,12 +42,12 @@ static unsigned SignedPitchLe(const CKBYTE *p, int n) {
 // Format-only decoding of the encoded output; expected pixels are supplied
 // independently. No production decoder or blitter generates the expected image.
 static void SignedPitchDecode(const void *memory, int size, int reader, int depth, bool rle,
-                              int width, int height, std::vector<CKBYTE> &pixels) {
+                              int width, int height, XBuffer<CKBYTE> &pixels) {
     ASSERT_NE(nullptr, memory); const CKBYTE *bytes = static_cast<const CKBYTE *>(memory);
     ASSERT_GE(size, reader ? 18 : 54);
     size_t pos = reader ? 18 : SignedPitchLe(bytes + 10, 4);
     ASSERT_LE(pos, size_t(size)); int count = width * height;
-    std::vector<CKBYTE> filePixels(size_t(count) * 4, 255);
+    XBuffer<CKBYTE> filePixels(size_t(count) * 4, 255);
     if (reader == 0) {
         ASSERT_EQ(unsigned(size), SignedPitchLe(bytes + 2, 4)); ASSERT_EQ(unsigned(width), SignedPitchLe(bytes + 18, 4));
         ASSERT_EQ(unsigned(height), SignedPitchLe(bytes + 22, 4)); ASSERT_EQ(unsigned(depth), SignedPitchLe(bytes + 28, 2));
@@ -57,7 +58,7 @@ static void SignedPitchDecode(const void *memory, int size, int reader, int dept
         ASSERT_EQ((depth == 64 ? 3 : 2) + (rle ? 8 : 0), bytes[2]);
     }
     if (reader == 0 && depth == 8) {
-        ASSERT_GE(pos, 1078u); std::vector<CKBYTE> indices(count); int x = 0, y = 0;
+        ASSERT_GE(pos, 1078u); XBuffer<CKBYTE> indices(count); int x = 0, y = 0;
         if (rle) {
             bool end = false;
             while (!end) {
@@ -105,7 +106,7 @@ static void SignedPitchDecode(const void *memory, int size, int reader, int dept
             }
         }
     }
-    EXPECT_EQ(size_t(size), pos); pixels.resize(filePixels.size());
+    EXPECT_EQ(size_t(size), pos); pixels.Resize(filePixels.Size());
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         int fileY = reader && (bytes[17] & 32) ? y : height - 1 - y;
         int fileX = reader && (bytes[17] & 16) ? width - 1 - x : x;
@@ -113,7 +114,7 @@ static void SignedPitchDecode(const void *memory, int size, int reader, int dept
     }
 }
 struct SignedPitchSource {
-    std::vector<CKBYTE> Storage, Palette, Alternate, Expected;
+    XBuffer<CKBYTE> Storage, Palette, Alternate, Expected;
     BmpBitmapProperties Bmp;
     TgaBitmapProperties Tga;
     CKBitmapProperties *Properties;
@@ -122,9 +123,9 @@ struct SignedPitchSource {
         const CKBYTE alpha[] = {0,37,128,255,99,17,230,77,199};
         const unsigned words[] = {0xf800,0x07e0,0x001f,0xffe0,0x07ff,0xf81f,0,0xffff,0x001f};
         int pixelBytes = kind == 1 ? 3 : kind == 2 ? 2 : kind == 3 || kind == 4 ? 1 : 4;
-        int pitch = 3 * pixelBytes + 5; Storage.resize(pitch * 3 + 64, 0xcc); Alternate.resize(Storage.size(), 0);
-        CKBYTE *logicalZero = Storage.data() + 32 + (negative ? pitch * 2 : 0);
-        Expected.resize(36);
+        int pitch = 3 * pixelBytes + 5; Storage.Resize(pitch * 3 + 64, 0xcc); Alternate.Resize(Storage.Size(), 0);
+        CKBYTE *logicalZero = Storage.Data() + 32 + (negative ? pitch * 2 : 0);
+        Expected.Resize(36);
         for (int i = 0; i < 9; ++i) {
             CKBYTE *pixel = logicalZero + (negative ? -1 : 1) * (i / 3) * pitch + (i % 3) * pixelBytes;
             if (kind == 2) { pixel[0] = CKBYTE(words[i]); pixel[1] = CKBYTE(words[i] >> 8); }
@@ -144,31 +145,31 @@ struct SignedPitchSource {
         Bmp.m_BitDepth = rle ? 9 : depth; Tga.m_BitDepth = depth; Tga.m_UseRLE = rle;
         Properties = reader ? static_cast<CKBitmapProperties *>(&Tga) : &Bmp;
         ImageReader::FillFormatBGRA32(Properties->m_Format, 3, 3, negative ? -pitch : pitch, logicalZero);
-        Properties->m_Data = pointerMode == 2 ? Alternate.data() + 32 + pitch * 2 : logicalZero;
+        Properties->m_Data = pointerMode == 2 ? Alternate.Data() + 32 + pitch * 2 : logicalZero;
         if (pointerMode == 1) Properties->m_Format.Image = nullptr;
         Properties->m_Format.BitsPerPixel = pixelBytes * 8;
         if (kind == 1 || kind == 6) Properties->m_Format.AlphaMask = 0;
         if (kind == 2) { Properties->m_Format.RedMask = 0xf800; Properties->m_Format.GreenMask = 0x07e0; Properties->m_Format.BlueMask = 0x001f; Properties->m_Format.AlphaMask = 0; }
         if (kind == 5) { Properties->m_Format.RedMask = B_MASK; Properties->m_Format.BlueMask = R_MASK; }
         if (kind == 3 || kind == 4) {
-            const int entry = kind == 3 ? 3 : 4; Palette.resize(9 * entry, 255);
+            const int entry = kind == 3 ? 3 : 4; Palette.Resize(9 * entry, 255);
             for (int i = 0; i < 9; ++i) memcpy(&Palette[i * entry], colors + i * 3, 3);
-            Properties->m_Format.ColorMapEntries = 9; Properties->m_Format.BytesPerColorEntry = entry; Properties->m_Format.ColorMap = Palette.data();
+            Properties->m_Format.ColorMapEntries = 9; Properties->m_Format.BytesPerColorEntry = entry; Properties->m_Format.ColorMap = Palette.Data();
         }
     }
 };
 static void SignedPitchCheck(int reader, int kind, int depth, bool rle, int pointerMode = 0, bool file = false, bool negative = true) {
     SignedPitchReader owner(reader); SignedPitchSource source(reader, kind, depth, rle, pointerMode, negative);
-    std::vector<CKBYTE> before = source.Storage, beforePalette = source.Palette, beforeAlternate = source.Alternate;
+    XBuffer<CKBYTE> before = source.Storage, beforePalette = source.Palette, beforeAlternate = source.Alternate;
     BmpBitmapProperties beforeBmp = source.Bmp; TgaBitmapProperties beforeTga = source.Tga;
     SignedPitchBytes encoded(owner.Reader); int size = owner.Reader->SaveMemory(&encoded.Data, source.Properties); ASSERT_GT(size, 0);
-    std::vector<CKBYTE> pixels; SignedPitchDecode(encoded.Data, size, reader, depth, rle, 3, 3, pixels); EXPECT_EQ(source.Expected, pixels);
+    XBuffer<CKBYTE> pixels; SignedPitchDecode(encoded.Data, size, reader, depth, rle, 3, 3, pixels); EXPECT_EQ(source.Expected, pixels);
     if (file) {
-        SignedPitchFile temporary(reader); int written = owner.Reader->SaveFile(const_cast<char *>(temporary.Path.string().c_str()), source.Properties);
-        ASSERT_EQ(size, written); FILE *stream = std::fopen(temporary.Path.string().c_str(), "rb"); ASSERT_NE(nullptr, stream);
-        std::vector<CKBYTE> bytes(size); EXPECT_EQ(size_t(size), std::fread(bytes.data(), 1, bytes.size(), stream));
-        EXPECT_EQ(EOF, std::fgetc(stream)); EXPECT_EQ(0, std::fclose(stream)); EXPECT_EQ(0, memcmp(bytes.data(), encoded.Data, size));
-        std::vector<CKBYTE> filePixels; SignedPitchDecode(bytes.data(), written, reader, depth, rle, 3, 3, filePixels); EXPECT_EQ(source.Expected, filePixels);
+        SignedPitchFile temporary(reader); int written = owner.Reader->SaveFile(const_cast<char *>(XPathText(temporary.Path).CStr()), source.Properties);
+        ASSERT_EQ(size, written); FILE *stream = std::fopen(XPathText(temporary.Path).CStr(), "rb"); ASSERT_NE(nullptr, stream);
+        XBuffer<CKBYTE> bytes(size); EXPECT_EQ(size_t(size), std::fread(bytes.Data(), 1, bytes.Size(), stream));
+        EXPECT_EQ(EOF, std::fgetc(stream)); EXPECT_EQ(0, std::fclose(stream)); EXPECT_EQ(0, memcmp(bytes.Data(), encoded.Data, size));
+        XBuffer<CKBYTE> filePixels; SignedPitchDecode(bytes.Data(), written, reader, depth, rle, 3, 3, filePixels); EXPECT_EQ(source.Expected, filePixels);
     }
     EXPECT_EQ(before, source.Storage); EXPECT_EQ(beforePalette, source.Palette); EXPECT_EQ(beforeAlternate, source.Alternate);
     EXPECT_EQ(0, memcmp(&beforeBmp, &source.Bmp, sizeof(beforeBmp))); EXPECT_EQ(0, memcmp(&beforeTga, &source.Tga, sizeof(beforeTga)));
@@ -198,8 +199,8 @@ TEST(CKImageSaveSignedPitchTest, SingleRowAllowsIntMinPitchWithoutNegatingItInIn
         CKBitmapProperties *p = reader ? static_cast<CKBitmapProperties *>(&tga) : &bmp; CKBYTE pixel[] = {17,43,97,128};
         ImageReader::FillFormatBGRA32(p->m_Format, 1, 1, INT_MIN, pixel); p->m_Data = pixel;
         SignedPitchBytes encoded(owner.Reader); int size = owner.Reader->SaveMemory(&encoded.Data, p); ASSERT_GT(size,0);
-        std::vector<CKBYTE> decoded; SignedPitchDecode(encoded.Data, size, reader, 32, false, 1, 1, decoded);
-        ASSERT_EQ(4u,decoded.size()); EXPECT_EQ(0,memcmp(pixel,decoded.data(),4)); EXPECT_EQ(INT_MIN,p->m_Format.BytesPerLine);
+        XBuffer<CKBYTE> decoded; SignedPitchDecode(encoded.Data, size, reader, 32, false, 1, 1, decoded);
+        ASSERT_EQ(4u,decoded.Size()); EXPECT_EQ(0,memcmp(pixel,decoded.Data(),4)); EXPECT_EQ(INT_MIN,p->m_Format.BytesPerLine);
     }
 }
 TEST(CKImageSaveSignedPitchTest, NegativePitchShorterThanTheSourceRowIsRejected) {
@@ -232,7 +233,7 @@ TEST(CKImageSaveSignedPitchTest, CumulativeNegativeRowOffsetsBeyondDwordRemainSi
         void *reserved = mmap(nullptr,source.Size,PROT_NONE,MAP_PRIVATE | MAP_ANONYMOUS,-1,0);
         source.Pixels = reserved == MAP_FAILED ? nullptr : static_cast<CKBYTE *>(reserved);
 #endif
-        ASSERT_NE(nullptr,source.Pixels); std::vector<CKBYTE> expected(16);
+        ASSERT_NE(nullptr,source.Pixels); XBuffer<CKBYTE> expected(16);
         for (int y = 0; y < 4; ++y) {
             size_t offset = size_t(3 - y) * pitch, start = offset & ~(page - 1);
 #ifdef _WIN32
@@ -245,7 +246,7 @@ TEST(CKImageSaveSignedPitchTest, CumulativeNegativeRowOffsetsBeyondDwordRemainSi
         }
         ImageReader::FillFormatBGRA32(p->m_Format,1,4,-INT_MAX,source.Pixels + pitch * 3); p->m_Data = p->m_Format.Image;
         SignedPitchBytes encoded(owner.Reader); int size = owner.Reader->SaveMemory(&encoded.Data,p); ASSERT_GT(size,0);
-        std::vector<CKBYTE> decoded; SignedPitchDecode(encoded.Data,size,reader,32,reader != 0,1,4,decoded); EXPECT_EQ(expected,decoded);
+        XBuffer<CKBYTE> decoded; SignedPitchDecode(encoded.Data,size,reader,32,reader != 0,1,4,decoded); EXPECT_EQ(expected,decoded);
 #else
         ImageReader::FillFormatBGRA32(p->m_Format,1,4,-INT_MAX,reinterpret_cast<CKBYTE *>(uintptr_t(1))); p->m_Data = p->m_Format.Image;
         SignedPitchBytes encoded(owner.Reader); EXPECT_EQ(0,owner.Reader->SaveMemory(&encoded.Data,p)); EXPECT_EQ(nullptr,encoded.Data);
@@ -257,22 +258,22 @@ TEST(CKImageSaveSignedPitchTest, PositivePaddedRowControlsRemainCorrect) { Signe
 
 static void SignedPitchWideRows(int kind) {
     const int width = 129, height = 3, sourceBytes = kind ? 3 : 4, pitch = width * sourceBytes + 13;
-    std::vector<CKBYTE> storage(pitch * height + 64, 0xcc), expected(width * height * 4);
-    CKBYTE *rowZero = storage.data() + 32 + pitch * (height - 1);
+    XBuffer<CKBYTE> storage(pitch * height + 64, 0xcc), expected(width * height * 4);
+    CKBYTE *rowZero = storage.Data() + 32 + pitch * (height - 1);
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         CKBYTE color[] = {CKBYTE(x * 13 + y * 3), CKBYTE(x * 11 + y * 29), CKBYTE(x * 7 + y * 101), CKBYTE(x + y * 71)};
         memcpy(rowZero - y * pitch + x * sourceBytes, color, sourceBytes);
         if (kind) color[3] = 255;
         memcpy(&expected[(y * width + x) * 4], color, 4);
     }
-    std::vector<CKBYTE> before = storage;
+    XBuffer<CKBYTE> before = storage;
     for (int reader = 0; reader < 2; ++reader) {
         SignedPitchReader owner(reader); BmpBitmapProperties bmp; TgaBitmapProperties tga; bmp.m_BitDepth = tga.m_BitDepth = 32; tga.m_UseRLE = 1;
         CKBitmapProperties *p = reader ? static_cast<CKBitmapProperties *>(&tga) : &bmp;
         ImageReader::FillFormatBGRA32(p->m_Format,width,height,-pitch,rowZero); p->m_Data = rowZero;
         p->m_Format.BitsPerPixel = sourceBytes * 8; if (kind) p->m_Format.AlphaMask = 0;
         SignedPitchBytes encoded(owner.Reader); int size = owner.Reader->SaveMemory(&encoded.Data,p); ASSERT_GT(size,0);
-        std::vector<CKBYTE> decoded; SignedPitchDecode(encoded.Data,size,reader,32,reader != 0,width,height,decoded);
+        XBuffer<CKBYTE> decoded; SignedPitchDecode(encoded.Data,size,reader,32,reader != 0,width,height,decoded);
         EXPECT_EQ(expected,decoded); EXPECT_EQ(before,storage); EXPECT_EQ(-pitch,p->m_Format.BytesPerLine);
     }
 }

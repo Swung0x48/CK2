@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -15,7 +15,7 @@ struct AviBroadcastFile {
     std::filesystem::path Path;
     AviBroadcastFile(const AviReaderTestData &a) {
         static unsigned sequence=0; char name[80]; std::snprintf(name,sizeof(name),"avi-continuation-%p-%u.avi",this,++sequence);
-        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(Path.string().c_str(),"wb"); EXPECT_NE(nullptr,f);
+        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(XPathText(Path).CStr(),"wb"); EXPECT_NE(nullptr,f);
         if(f) { EXPECT_EQ(a.Size,std::fwrite(a.Data,1,a.Size,f)); EXPECT_EQ(0,std::fclose(f)); }
     }
     ~AviBroadcastFile() { std::error_code error; std::filesystem::remove(Path,error); }
@@ -24,7 +24,7 @@ struct AviBroadcastReader {
     CKMovieReader *Reader;
     AviBroadcastReader() { CKGet_AviReader_PluginInfo(0); Reader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0)); }
     ~AviBroadcastReader() { Reader->Release(); }
-    CKERROR Open(const AviBroadcastFile &file) { return Reader->OpenFile(const_cast<char*>(file.Path.string().c_str())); }
+    CKERROR Open(const AviBroadcastFile &file) { return Reader->OpenFile(const_cast<char*>(XPathText(file.Path).CStr())); }
     CKMovieProperties *Frame(int frame) { CKMovieProperties *p=nullptr; EXPECT_EQ(CK_OK,Reader->ReadFrame(frame,&p)); return p; }
 };
 
@@ -85,12 +85,12 @@ TEST_F(AVIReaderBroadcastTest, ReversedAvi1StorageRetainsBroadcastPlacement) { J
 TEST_F(AVIReaderBroadcastTest, BottomFirstJpegDescriptorsRetainIdentity) { Jpeg(525,285,22,24,5,4); }
 TEST_F(AVIReaderBroadcastTest, BitmapConsumerSeesDeclaredCanvasAndBlackMargins) {
     AviBroadcastData a; a.Make(525,22,285,12); AviBroadcastFile file(a); CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str()))); ASSERT_TRUE(bitmap.SetCurrentSlot(1));
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr()))); ASSERT_TRUE(bitmap.SetCurrentSlot(1));
     EXPECT_EQ(4,bitmap.GetWidth()); EXPECT_EQ(12,bitmap.GetHeight()); EXPECT_EQ(0xff000000u,bitmap.GetPixel(0,0));
     EXPECT_EQ(0xff222222u,bitmap.GetPixel(0,4)); EXPECT_EQ(0xff555555u,bitmap.GetPixel(3,7)); EXPECT_EQ(0xff000000u,bitmap.GetPixel(0,11));
 }
 TEST_F(AVIReaderBroadcastTest, DecoderPreservesStridePaddingAcrossBlankRows) {
-    AviBroadcastData a; a.Make(525,22,285,12); AviBroadcastFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));
+    AviBroadcastData a; a.Make(525,22,285,12); AviBroadcastFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));
     auto decoder=CreateFrameDecoder(*demuxer.GetStreamInfo(0)); ASSERT_NE(nullptr,decoder); uint8_t output[12*24]; std::memset(output,0xa5,sizeof(output));
     ASSERT_TRUE(decoder->Decode(a.Data+a.Index[0].Offset+8,a.Index[0].Size,4,12,output,24));
     for(int y=0;y<12;++y) { for(int i=16;i<24;++i) EXPECT_EQ(0xa5,output[y*24+i]);

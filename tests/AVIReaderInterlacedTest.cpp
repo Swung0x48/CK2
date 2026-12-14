@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -15,7 +15,7 @@ struct AviInterlacedFile {
     std::filesystem::path Path;
     AviInterlacedFile(const AviReaderTestData &a) {
         static unsigned sequence=0; char name[80]; std::snprintf(name,sizeof(name),"avi-continuation-%p-%u.avi",this,++sequence);
-        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(Path.string().c_str(),"wb"); EXPECT_NE(nullptr,f);
+        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(XPathText(Path).CStr(),"wb"); EXPECT_NE(nullptr,f);
         if(f) { EXPECT_EQ(a.Size,std::fwrite(a.Data,1,a.Size,f)); EXPECT_EQ(0,std::fclose(f)); }
     }
     ~AviInterlacedFile() { std::error_code error; std::filesystem::remove(Path,error); }
@@ -24,7 +24,7 @@ struct AviInterlacedReader {
     CKMovieReader *Reader;
     AviInterlacedReader() { CKGet_AviReader_PluginInfo(0); Reader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0)); }
     ~AviInterlacedReader() { Reader->Release(); }
-    CKERROR Open(const AviInterlacedFile &file) { return Reader->OpenFile(const_cast<char*>(file.Path.string().c_str())); }
+    CKERROR Open(const AviInterlacedFile &file) { return Reader->OpenFile(const_cast<char*>(XPathText(file.Path).CStr())); }
     CKMovieProperties *Frame(int frame) { CKMovieProperties *p=nullptr; EXPECT_EQ(CK_OK,Reader->ReadFrame(frame,&p)); return p; }
 };
 
@@ -56,7 +56,7 @@ protected:
     }
     void Index(bool super, bool avix=false, bool zero=false) {
         AviInterlacedData a; a.MakeIndex(super,avix,true,zero); AviInterlacedFile file(a); AviDemuxer demuxer;
-        ASSERT_TRUE(demuxer.Open(file.Path.string().c_str())); EXPECT_EQ(2,demuxer.GetFrameCount(0));
+        ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr())); EXPECT_EQ(2,demuxer.GetFrameCount(0));
         const avi::FrameIndexEntry *first=demuxer.GetFrameInfo(0,0), *second=demuxer.GetFrameInfo(0,1);
         ASSERT_NE(nullptr,first); ASSERT_NE(nullptr,second); EXPECT_EQ(a.Index[1].Offset+8,first->offset); EXPECT_EQ(48,first->size);
         EXPECT_TRUE(first->isKeyframe); EXPECT_FALSE(second->isKeyframe);
@@ -90,7 +90,7 @@ TEST_F(AVIReaderInterlacedTest, FieldIndexFramesAreNotCountedAsSeparateFields) {
 }
 TEST_F(AVIReaderInterlacedTest, BitmapConsumesFullInterlacedFrame) {
     AviInterlacedData a; a.MakeIndex(true,true); AviInterlacedFile file(a); CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str()))); EXPECT_EQ(2,bitmap.GetSlotCount());
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr()))); EXPECT_EQ(2,bitmap.GetSlotCount());
     ASSERT_TRUE(bitmap.SetCurrentSlot(1)); EXPECT_EQ(0xffa0a0a0u,bitmap.GetPixel(0,0)); EXPECT_EQ(0xff202020u,bitmap.GetPixel(0,1));
     EXPECT_EQ(0xffe0e0e0u,bitmap.GetPixel(0,30)); EXPECT_EQ(0xff606060u,bitmap.GetPixel(0,31));
 }
@@ -103,17 +103,17 @@ TEST_F(AVIReaderInterlacedTest, IncompleteSecondFieldFailsThenNextFrameRecovers)
 }
 TEST_F(AVIReaderInterlacedTest, FieldIndexStrideMismatchRecoversCompletePhysicalTimeline) {
     AviInterlacedData a; a.MakeIndex(false,true,true); a.Word(a.FieldIndex+8,2,2); AviInterlacedFile file(a); AviDemuxer demuxer;
-    ASSERT_TRUE(demuxer.Open(file.Path.string().c_str())); ASSERT_EQ(2,demuxer.GetFrameCount(0));
+    ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr())); ASSERT_EQ(2,demuxer.GetFrameCount(0));
     EXPECT_EQ(a.Index[0].Offset+8,demuxer.GetFrameInfo(0,0)->offset); EXPECT_EQ(a.Index[1].Offset+8,demuxer.GetFrameInfo(0,1)->offset);
     AviInterlacedReader reader; ASSERT_EQ(CK_OK,reader.Open(file)); EXPECT_EQ(80,reader.Reader->GetMovieLength());
     const int order[]={1,0,1}; for(int frame:order) { CKMovieProperties *p=reader.Frame(frame); ASSERT_NE(nullptr,p);
         ASSERT_EQ(8,p->m_Format.Width); ASSERT_EQ(2,p->m_Format.Height); const CKBYTE *pixels=static_cast<const CKBYTE*>(p->m_Data);
         for(int i=0;i<16;++i) { for(int c=0;c<3;++c)EXPECT_EQ(frame?34:17,pixels[i*4+c]); EXPECT_EQ(255,pixels[i*4+3]); } }
-    a.Word(44,0x30); AviInterlacedFile required(a); AviDemuxer mustUse; EXPECT_FALSE(mustUse.Open(required.Path.string().c_str()));
+    a.Word(44,0x30); AviInterlacedFile required(a); AviDemuxer mustUse; EXPECT_FALSE(mustUse.Open(XPathText(required.Path).CStr()));
 }
 TEST_F(AVIReaderInterlacedTest, FieldIndexPastEndRecoversBothFramesWithoutDeletingTime) {
     AviInterlacedData a; a.MakeIndex(false,false,true); a.Word(a.FieldIndex+40,a.Read(a.FieldIndex+32)+49);
-    AviInterlacedFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));
+    AviInterlacedFile file(a); AviDemuxer demuxer; ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));
     ASSERT_EQ(2,demuxer.GetFrameCount(0)); EXPECT_EQ(a.Index[0].Offset+8,demuxer.GetFrameInfo(0,0)->offset);
     EXPECT_EQ(a.Index[1].Offset+8,demuxer.GetFrameInfo(0,1)->offset);
     AviInterlacedReader reader; ASSERT_EQ(CK_OK,reader.Open(file)); EXPECT_EQ(80,reader.Reader->GetMovieLength());

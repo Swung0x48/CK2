@@ -1,8 +1,8 @@
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-
 #include "CKBitmapReader.h"
 #include "../../Plugins/ImageReader/BmpReader.h"
 #include "../../Plugins/ImageReader/TgaReader.h"
@@ -92,11 +92,11 @@ TEST(CKBmpTgaDecodeTest, BmpFileReadKeepsTheStoredRgb32Transparency) {
     BmpTgaDecodeReader owner(0);
     char name[96]; std::snprintf(name, sizeof(name), "ck-bmp-alpha-%p.bmp", &owner);
     std::filesystem::path path = std::filesystem::temp_directory_path() / name;
-    FILE *file = std::fopen(path.string().c_str(), "wb"); ASSERT_NE(nullptr, file);
+    FILE *file = std::fopen(XPathText(path).CStr(), "wb"); ASSERT_NE(nullptr, file);
     size_t written = std::fwrite(bytes, 1, size, file); int closed = std::fclose(file);
     ASSERT_EQ(static_cast<size_t>(size), written); ASSERT_EQ(0, closed);
     CKBitmapProperties *properties = nullptr;
-    int result = owner.Reader->ReadFile(const_cast<char *>(path.string().c_str()), &properties);
+    int result = owner.Reader->ReadFile(const_cast<char *>(XPathText(path).CStr()), &properties);
     std::error_code error; std::filesystem::remove(path, error);
     ASSERT_EQ(0, result);
     BmpTgaExpectPixels(properties, 2, 1, payload, sizeof(payload));

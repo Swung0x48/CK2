@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstddef>
 #include <climits>
@@ -32,7 +32,7 @@ struct MovieTestFile {
     }
     ~MovieTestFile() { std::error_code ignored; std::filesystem::remove(Path,ignored); }
     void Write(const CKBYTE *data, size_t size) const {
-        FILE *f = std::fopen(Path.string().c_str(),"wb"); ASSERT_NE(nullptr,f);
+        FILE *f = std::fopen(XPathText(Path).CStr(),"wb"); ASSERT_NE(nullptr,f);
         EXPECT_EQ(size,std::fwrite(data,1,size,f)); EXPECT_EQ(0,std::fclose(f));
     }
 };
@@ -62,7 +62,7 @@ static void MovieMakeAvi(CKBYTE (&bytes)[312]) {
     memcpy(bytes+296,"00db",4); MovieWord(bytes,300,0x10); MovieWord(bytes,304,28); MovieWord(bytes,308,16);
 }
 static CKERROR MovieOpen(CKMovieReader *reader, const MovieTestFile &file) {
-    return reader->OpenFile(const_cast<char *>(file.Path.string().c_str()));
+    return reader->OpenFile(const_cast<char *>(XPathText(file.Path).CStr()));
 }
 static void MovieExpected(CKMovieProperties *p, int frame) {
     ASSERT_NE(nullptr,p); ASSERT_NE(nullptr,p->m_Data); EXPECT_GE(p->m_Size,int(sizeof(CKMovieProperties)));
@@ -175,18 +175,18 @@ TEST_F(CKMovieReaderTest, ReleaseThroughTheBaseInterfaceClosesTheActualFile) {
 }
 TEST_F(CKMovieReaderTest, MovieInfoOwnsTheRealReaderAndReleasesItsOpenFile) {
     CKBYTE bytes[312];MovieMakeAvi(bytes);MovieTestFile file;file.Write(bytes,sizeof(bytes));
-    {CKMovieInfo info(XString(file.Path.string().c_str()));info.m_MovieReader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0));ASSERT_EQ(CK_OK,MovieOpen(info.m_MovieReader,file));}
+    {CKMovieInfo info(XString(XPathText(file.Path).CStr()));info.m_MovieReader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0));ASSERT_EQ(CK_OK,MovieOpen(info.m_MovieReader,file));}
     EXPECT_TRUE(std::filesystem::remove(file.Path));
 }
 TEST_F(CKMovieReaderTest, BitmapConsumerLoadsAndSelectsFramesFromTheRealMovieReader) {
     CKBYTE bytes[312];MovieMakeAvi(bytes);MovieTestFile file;file.Write(bytes,sizeof(bytes));CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str())));EXPECT_EQ(2,bitmap.GetSlotCount());EXPECT_EQ(2,bitmap.GetWidth());EXPECT_EQ(2,bitmap.GetHeight());
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr())));EXPECT_EQ(2,bitmap.GetSlotCount());EXPECT_EQ(2,bitmap.GetWidth());EXPECT_EQ(2,bitmap.GetHeight());
     EXPECT_EQ(0xff998877u,bitmap.GetPixel(0,0));EXPECT_EQ(0xff332211u,bitmap.GetPixel(0,1));ASSERT_TRUE(bitmap.SetCurrentSlot(1));
     EXPECT_EQ(0xff090807u,bitmap.GetPixel(0,0));EXPECT_EQ(0xff030201u,bitmap.GetPixel(0,1));
 }
 TEST_F(CKMovieReaderTest, BitmapKeepsItsCopiedSurfaceWhenTheBorrowedReaderFrameChanges) {
     CKBYTE bytes[312];MovieMakeAvi(bytes);MovieTestFile file;file.Write(bytes,sizeof(bytes));CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str())));CKMovieReader *reader=bitmap.GetMovieReader();ASSERT_NE(nullptr,reader);
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr())));CKMovieReader *reader=bitmap.GetMovieReader();ASSERT_NE(nullptr,reader);
     CKMovieProperties *p=nullptr;ASSERT_EQ(CK_OK,reader->ReadFrame(1,&p));MovieExpected(p,1);EXPECT_NE(bitmap.LockSurfacePtr(0),p->m_Data);
     EXPECT_EQ(0xff998877u,bitmap.GetPixel(0,0));EXPECT_EQ(0xff332211u,bitmap.GetPixel(0,1));
 }

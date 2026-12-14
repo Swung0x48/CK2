@@ -1,8 +1,9 @@
+#include "XText.h"
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <string>
 #include "CKAll.h"
 #ifdef _WIN32
 #include <windows.h>
@@ -16,7 +17,7 @@ protected:
         ASSERT_EQ(CK_OK, CKCreateContext(&Context, nullptr, 0, 0));
         Context->SetFileWriteMode(CKFILE_UNCOMPRESSED);
         Directory = std::filesystem::path(::testing::TempDir()) /
-            (std::string("CKFileIoCompletion-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+            (XText("CKFileIoCompletion-") + ::testing::UnitTest::GetInstance()->current_test_info()->name()).CStr();
         std::filesystem::create_directories(Directory);
     }
     void TearDown() override {
@@ -35,12 +36,12 @@ protected:
 };
 
 TEST_F(CKFileIoTest, EmptySavePublishesActualBytesAndCompletesSession) {
-    std::string name = (Directory / "empty.cmo").string();
+    XText name = XPathText((Directory / "empty.cmo"));
     CKFile file(Context);
-    ASSERT_EQ(CK_OK, file.StartSave(name.data(), 0));
+    ASSERT_EQ(CK_OK, file.StartSave(name.Data(), 0));
     ASSERT_EQ(CK_OK, file.EndSave());
     ExpectClosed(file);
-    FILE *stream = std::fopen(name.c_str(), "rb");
+    FILE *stream = std::fopen(name.CStr(), "rb");
     ASSERT_NE(nullptr, stream);
     unsigned char bytes[4096] = {};
     const size_t count = std::fread(bytes, 1, sizeof(bytes), stream);
@@ -144,16 +145,16 @@ TEST_F(CKFileIoTest, FinalFlushFailureIsReportedAndSaveSessionCanBeReused) {
         EXPECT_EQ(2, pipe.Connections);
         ExpectClosed(file);
     }
-    std::string retry = (Directory / "retry.cmo").string();
-    ASSERT_EQ(CK_OK, file.StartSave(retry.data(), 0));
+    XText retry = XPathText((Directory / "retry.cmo"));
+    ASSERT_EQ(CK_OK, file.StartSave(retry.Data(), 0));
     EXPECT_EQ(CK_OK, file.EndSave());
     ExpectClosed(file);
-    EXPECT_EQ(CK_OK, file.Load(retry.data(), nullptr));
+    EXPECT_EQ(CK_OK, file.Load(retry.Data(), nullptr));
 }
 
 TEST_F(CKFileIoTest, IncludedResourceWriteFailureIsReportedAndSessionCloses) {
-    std::string resource = (Directory / "payload.bin").string();
-    FILE *stream = std::fopen(resource.c_str(), "wb");
+    XText resource = XPathText((Directory / "payload.bin"));
+    FILE *stream = std::fopen(resource.CStr(), "wb");
     ASSERT_NE(nullptr, stream);
     unsigned char block[4096];
     for (int i = 0; i < 4096; ++i) block[i] = static_cast<unsigned char>(i * 73 + 19);
@@ -165,7 +166,7 @@ TEST_F(CKFileIoTest, IncludedResourceWriteFailureIsReportedAndSessionCloses) {
     ASSERT_NE(INVALID_HANDLE_VALUE, pipe.Pipe);
     ASSERT_NE(nullptr, pipe.Thread);
     ASSERT_EQ(CK_OK, file.StartSave(pipe.Name, 0));
-    ASSERT_TRUE(file.IncludeFile(resource.data()));
+    ASSERT_TRUE(file.IncludeFile(resource.Data()));
     ASSERT_EQ(WAIT_OBJECT_0, WaitForSingleObject(pipe.Ready, 5000));
     EXPECT_EQ(CKERR_NOTENOUGHDISKPLACE, file.EndSave());
     ASSERT_EQ(WAIT_OBJECT_0, WaitForSingleObject(pipe.Thread, 5000));

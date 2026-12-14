@@ -1,3 +1,6 @@
+#include "XBuffer.h"
+#include "XText.h"
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstdlib>
@@ -5,7 +8,6 @@
 #include <cstddef>
 #include <climits>
 #include <new>
-#include <vector>
 #include <filesystem>
 #ifdef _WIN32
 #include <windows.h>
@@ -116,9 +118,9 @@ TEST(CKBmpTgaSaveArithmeticTest, OversizedRawFileFailsBeforeCreatingTheDestinati
         ArithmeticSource(*p, reinterpret_cast<CKBYTE *>(uintptr_t(1)), 32768, 16384, 131072);
         char name[80]; std::snprintf(name, sizeof(name), "ck-save-size-%p-%d.img", p, reader);
         std::filesystem::path path = std::filesystem::temp_directory_path() / name;
-        std::string filename = path.string(); std::error_code ignored; std::filesystem::remove(path, ignored);
+        XText filename = XPathText(path); std::error_code ignored; std::filesystem::remove(path, ignored);
         ArithmeticObserve(2); bool threw = false; int result = -1;
-        try { result = owner.Reader->SaveFile(const_cast<char *>(filename.c_str()), p); }
+        try { result = owner.Reader->SaveFile(const_cast<char *>(filename.CStr()), p); }
         catch (const std::bad_alloc &) { threw = true; }
         SaveAllocationMode = 0;
         EXPECT_FALSE(threw); EXPECT_EQ(0, result); EXPECT_EQ(0, SaveAllocationCount);
@@ -129,7 +131,7 @@ TEST(CKBmpTgaSaveArithmeticTest, OversizedRawFileFailsBeforeCreatingTheDestinati
 // Independent format readers check final packets, palette colors, row order and
 // exact stream termination. They never call the production decoding functions.
 static void ArithmeticBmpPixels(const CKBYTE *data, int length, int width, int height,
-                                const std::vector<CKBYTE> &pixels) {
+                                const XBuffer<CKBYTE> &pixels) {
     ASSERT_GE(length, 1078); ASSERT_EQ(unsigned(length), ArithmeticLe(data + 2, 4));
     ASSERT_EQ(8u, ArithmeticLe(data + 28, 2)); ASSERT_EQ(1u, ArithmeticLe(data + 30, 4));
     size_t pos = ArithmeticLe(data + 10, 4); int x = 0, y = 0;
@@ -155,7 +157,7 @@ static void ArithmeticBmpPixels(const CKBYTE *data, int length, int width, int h
     EXPECT_TRUE(end); EXPECT_EQ(size_t(length), pos);
 }
 static void ArithmeticTgaPixels(const CKBYTE *data, int length, int width, int height,
-                                int depth, const std::vector<CKBYTE> &pixels) {
+                                int depth, const XBuffer<CKBYTE> &pixels) {
     ASSERT_GE(length, 18); ASSERT_EQ(unsigned(width), ArithmeticLe(data + 12, 2));
     ASSERT_EQ(unsigned(height), ArithmeticLe(data + 14, 2));
     const int bytes = depth == 64 ? 1 : depth / 8;
@@ -187,18 +189,18 @@ static void ArithmeticTgaPixels(const CKBYTE *data, int length, int width, int h
 }
 static void ArithmeticPackets(int reader, int depth, int pattern) {
     const int width = pattern == 2 ? 512 : 517, height = pattern == 2 ? 512 : 5, pitch = width * 4 + 12;
-    std::vector<CKBYTE> source(size_t(pitch) * height, 0xcc), expected(size_t(width) * height * 4);
+    XBuffer<CKBYTE> source(size_t(pitch) * height, 0xcc), expected(size_t(width) * height * 4);
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         CKBYTE value = pattern == 2 ? 68 : pattern == 0 ? CKBYTE((x * 73 + y * 29) % 256) :
             CKBYTE(((x % 263) < 3 ? 0 : ((x % 263) < 5 ? 255 : (x % 263) < 133 ? 136 : x * 71)));
         CKBYTE *p = &source[size_t(y) * pitch + x * 4]; p[0] = p[1] = p[2] = value; p[3] = 255;
         memcpy(&expected[(size_t(y) * width + x) * 4], p, 4);
     }
-    std::vector<CKBYTE> before = source;
+    XBuffer<CKBYTE> before = source;
     ArithmeticReader owner(reader); BmpBitmapProperties bmp; TgaBitmapProperties tga;
     bmp.m_BitDepth = 9; tga.m_BitDepth = depth; tga.m_UseRLE = 1;
     CKBitmapProperties *p = reader ? static_cast<CKBitmapProperties *>(&tga) : &bmp;
-    ArithmeticSource(*p, source.data(), width, height, pitch);
+    ArithmeticSource(*p, source.Data(), width, height, pitch);
     ArithmeticObserve(1); void *data = nullptr; int length = owner.Reader->SaveMemory(&data, p);
     SaveAllocationMode = 0;
     ASSERT_GT(length, 0); ASSERT_NE(nullptr, data);
@@ -269,7 +271,7 @@ static void ArithmeticSparseRows(int reader, bool rle) {
     image.Pixels = reserved == MAP_FAILED ? nullptr : static_cast<CKBYTE *>(reserved);
 #endif
     ASSERT_NE(nullptr, image.Pixels);
-    std::vector<CKBYTE> expected(16);
+    XBuffer<CKBYTE> expected(16);
     for (int y = 0; y < 4; ++y) {
         CKBYTE *row = image.Pixels + size_t(y) * pitch;
         size_t start = (size_t(y) * pitch) & ~(page - 1);

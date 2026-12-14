@@ -1,9 +1,9 @@
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <new>
-
 #include "CKBitmapReader.h"
 #include "../../Plugins/ImageReader/BmpReader.h"
 #include "../../Plugins/ImageReader/TgaReader.h"
@@ -225,14 +225,14 @@ TEST(CKImageReaderPropertyLifecycleTest, SuccessfulFileReadReleasesThePreviousAl
         ASSERT_EQ(0, owner.Reader->ReadMemory(bytes, size, &decoded));
         void *oldPixels = decoded->m_Data;
         ImageLifecycleSample(i, bytes, true);
-        FILE *stream = std::fopen(file.Path.string().c_str(), "wb");
+        FILE *stream = std::fopen(XPathText(file.Path).CStr(), "wb");
         ASSERT_NE(nullptr, stream);
         size_t written = std::fwrite(bytes, 1, size, stream);
         int closed = std::fclose(stream);
         ASSERT_EQ(static_cast<size_t>(size), written);
         ASSERT_EQ(0, closed);
         ImageAllocationWatch watch(oldPixels);
-        ASSERT_EQ(0, owner.Reader->ReadFile(const_cast<char *>(file.Path.string().c_str()), &second));
+        ASSERT_EQ(0, owner.Reader->ReadFile(const_cast<char *>(XPathText(file.Path).CStr()), &second));
         EXPECT_EQ(decoded, second);
         EXPECT_EQ(1, ImageWatchedDeletes);
         ImageLifecycleExpectPixels(second, true);

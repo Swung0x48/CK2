@@ -1,5 +1,6 @@
+#include "XText.h"
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -117,10 +118,10 @@ protected:
 #else
         const int pid=getpid();
 #endif
-        Directory=std::filesystem::temp_directory_path()/("CKBitmapChunk-"+std::to_string(pid))/::testing::UnitTest::GetInstance()->current_test_info()->name();std::filesystem::create_directories(Directory);
+        Directory=std::filesystem::temp_directory_path()/("CKBitmapChunk-"+XNumberText(pid)).CStr()/::testing::UnitTest::GetInstance()->current_test_info()->name();std::filesystem::create_directories(Directory);
     }
     void TearDown() override{CKCloseContext(Context);std::filesystem::remove_all(Directory);}
-    XString File(const char *name){XString path((Directory/name).string().c_str());FILE *f=fopen(path.CStr(),"wb");EXPECT_NE(nullptr,f);if(f){fputc(1,f);fclose(f);}return path;}
+    XString File(const char *name){XString path(XPathText((Directory/name)).CStr());FILE *f=fopen(path.CStr(),"wb");EXPECT_NE(nullptr,f);if(f){fputc(1,f);fclose(f);}return path;}
     void MakePixels(CKBitmapData &b,int n=1){for(int i=0;i<n;++i){ASSERT_TRUE(b.CreateImage(2,2,32,i));for(int p=0;p<4;++p)ASSERT_TRUE(b.SetPixel(p%2,p/2,Pixels[p],i));}}
     void ExpectPixels(CKBitmapData &b,int slot=0){for(int p=0;p<4;++p)EXPECT_EQ(Pixels[p],b.GetPixel(p%2,p/2,slot));}
 };

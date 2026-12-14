@@ -1,8 +1,9 @@
+#include "XText.h"
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <string>
 #include "CKAll.h"
 
 static const CKGUID GuidA(0x38a10101, 0x38b20202), GuidB(0x38c30303, 0x38d40404);
@@ -166,8 +167,8 @@ TEST_F(CKFilePluginAvailabilityTest, SaveProducerWritesCategoryOrderedGuidsAndRe
     new CKTestDependencySaveManager(Context, GuidA); Context->SetFileWriteMode(CKFILE_UNCOMPRESSED);
     char temporaryName[100]; std::snprintf(temporaryName, sizeof(temporaryName), "ckfile-dependency-contract38-%p.cmo", static_cast<void *>(this));
     std::filesystem::path path = std::filesystem::temp_directory_path() / temporaryName;
-    std::string name = path.string(); CKFile writer(Context); ASSERT_EQ(CK_OK, writer.StartSave(name.data()));
-    ASSERT_EQ(CK_OK, writer.EndSave()); FILE *input = std::fopen(name.c_str(), "rb"); ASSERT_NE(nullptr, input);
+    XText name = XPathText(path); CKFile writer(Context); ASSERT_EQ(CK_OK, writer.StartSave(name.Data()));
+    ASSERT_EQ(CK_OK, writer.EndSave()); FILE *input = std::fopen(name.CStr(), "rb"); ASSERT_NE(nullptr, input);
     unsigned char bytes[4096]; const int count = static_cast<int>(std::fread(bytes, 1, sizeof(bytes), input)); std::fclose(input);
     ASSERT_GE(count, 100); EXPECT_EQ(8u, ReadWord(bytes, 16)); EXPECT_EQ(1u, ReadWord(bytes, 64));
     EXPECT_EQ(CKPLUGIN_MANAGER_DLL, static_cast<int>(ReadWord(bytes, 68))); EXPECT_EQ(2u, ReadWord(bytes, 72));
@@ -179,9 +180,9 @@ TEST_F(CKFilePluginAvailabilityTest, SaveProducerWritesCategoryOrderedGuidsAndRe
     ASSERT_EQ(1, checked.GetMissingPlugins()->Size()); EXPECT_FALSE((*unchecked.GetMissingPlugins())[0].ValidGuids.IsSet(0));
     EXPECT_TRUE((*checked.GetMissingPlugins())[0].ValidGuids.IsSet(0)); EXPECT_TRUE((*checked.GetMissingPlugins())[0].ValidGuids.IsSet(1));
     EXPECT_FALSE((*unchecked.GetMissingPlugins())[0] == (*checked.GetMissingPlugins())[0]);
-    second->Emit = false; ASSERT_EQ(CK_OK, writer.StartSave(name.data())); ASSERT_EQ(CK_OK, writer.EndSave());
+    second->Emit = false; ASSERT_EQ(CK_OK, writer.StartSave(name.Data())); ASSERT_EQ(CK_OK, writer.EndSave());
     {
-        CKFile next(Context); ASSERT_EQ(CK_OK, next.OpenFile(name.data(), CK_LOAD_CHECKDEPENDENCIES));
+        CKFile next(Context); ASSERT_EQ(CK_OK, next.OpenFile(name.Data(), CK_LOAD_CHECKDEPENDENCIES));
         ASSERT_EQ(1, next.GetMissingPlugins()->Size()); ASSERT_EQ(1, (*next.GetMissingPlugins())[0].m_Guids.Size());
         EXPECT_EQ(GuidA, (*next.GetMissingPlugins())[0].m_Guids[0]);
     }

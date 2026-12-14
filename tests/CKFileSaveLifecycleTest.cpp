@@ -1,8 +1,9 @@
+#include "XText.h"
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <string>
 #include <stdexcept>
 #include "CKAll.h"
 
@@ -84,10 +85,10 @@ protected:
         Manager = new CKTestSaveManager(Context);
         ASSERT_EQ(CK_OK, Context->RegisterNewManager(Manager));
         Directory = std::filesystem::path(::testing::TempDir()) /
-            (std::string("CKFileSaveLifecycle-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+            (XText("CKFileSaveLifecycle-") + ::testing::UnitTest::GetInstance()->current_test_info()->name()).CStr();
         std::filesystem::remove_all(Directory);
         std::filesystem::create_directories(Directory);
-        Output = (Directory / "saved.cmo").string();
+        Output = XPathText((Directory / "saved.cmo"));
     }
     void TearDown() override {
         if (Context) CKCloseContext(Context);
@@ -97,9 +98,9 @@ protected:
     CKObject *Object(const char *name = "object") {
         return Context->CreateObject(CKCID_OBJECT, const_cast<char *>(name));
     }
-    void Start(CKTestSaveFile &file) { ASSERT_EQ(CK_OK, file.StartSave(const_cast<char *>(Output.c_str()), 0x3141)); }
+    void Start(CKTestSaveFile &file) { ASSERT_EQ(CK_OK, file.StartSave(const_cast<char *>(Output.CStr()), 0x3141)); }
     int Read(unsigned char *bytes, int capacity) {
-        FILE *stream = std::fopen(Output.c_str(), "rb");
+        FILE *stream = std::fopen(Output.CStr(), "rb");
         if (!stream) return -1;
         const int result = static_cast<int>(std::fread(bytes, 1, capacity, stream));
         std::fclose(stream); return result;
@@ -114,11 +115,11 @@ protected:
     CKContext *Context = nullptr;
     CKTestSaveManager *Manager = nullptr;
     std::filesystem::path Directory;
-    std::string Output;
+    XText Output;
 };
 
 TEST_F(CKFileSaveLifecycleTest, StartSavePreservesExistingBytesUntilEndAndBeginsManagerSession) {
-    FILE *stream = std::fopen(Output.c_str(), "wb"); ASSERT_NE(nullptr, stream);
+    FILE *stream = std::fopen(Output.CStr(), "wb"); ASSERT_NE(nullptr, stream);
     const unsigned char old[] = {1, 2, 3, 4}; ASSERT_EQ(4u, std::fwrite(old, 1, 4, stream)); std::fclose(stream);
     CKTestSaveFile file(Context); Start(file);
     EXPECT_TRUE(Context->m_Saving); EXPECT_EQ(1, Manager->Pre); EXPECT_FALSE(Manager->PreSaving);
@@ -134,10 +135,10 @@ TEST_F(CKFileSaveLifecycleTest, NullFilenameBalancesFailedSessionWithoutWritingD
 }
 
 TEST_F(CKFileSaveLifecycleTest, UnwritableStartBalancesSessionAndCanBeRetried) {
-    CKTestSaveFile file(Context); std::string missing = (Directory / "missing" / "saved.cmo").string();
-    EXPECT_EQ(CKERR_CANTWRITETOFILE, file.StartSave(const_cast<char *>(missing.c_str())));
+    CKTestSaveFile file(Context); XText missing = XPathText((Directory / "missing" / "saved.cmo"));
+    EXPECT_EQ(CKERR_CANTWRITETOFILE, file.StartSave(const_cast<char *>(missing.CStr())));
     EXPECT_FALSE(Context->m_Saving); EXPECT_EQ(1, Manager->Post);
-    ASSERT_EQ(CK_OK, file.StartSave(const_cast<char *>(Output.c_str()))); EXPECT_TRUE(Context->m_Saving);
+    ASSERT_EQ(CK_OK, file.StartSave(const_cast<char *>(Output.CStr()))); EXPECT_TRUE(Context->m_Saving);
     EXPECT_EQ(CK_OK, file.EndSave()); EXPECT_EQ(2, Manager->Pre); EXPECT_EQ(2, Manager->Post);
 }
 
@@ -252,7 +253,7 @@ TEST_F(CKFileSaveLifecycleTest, ThrowingManagerLeavesFileSafeToFinalizeAndRetry)
     ExpectFinal(file);
     EXPECT_EQ(1, throwing->Post);
     throwing->ThrowData = false;
-    ASSERT_EQ(CK_OK, file.StartSave(const_cast<char *>(Output.c_str())));
+    ASSERT_EQ(CK_OK, file.StartSave(const_cast<char *>(Output.CStr())));
     EXPECT_EQ(CK_OK, file.EndSave());
     EXPECT_FALSE(Context->m_Saving);
     EXPECT_EQ(2, Manager->Post);
@@ -303,7 +304,7 @@ TEST_F(CKFileSaveLifecycleTest, EmptyObjectsAndOptionalNullManagerDataProduceVal
 
 TEST_F(CKFileSaveLifecycleTest, FailedFinalOpenReleasesSaveStateAndBalancesCallbacks) {
     CKTestSaveFile file(Context); Start(file); CKObject *object = Object(); ASSERT_NE(nullptr, object); file.SaveObject(object);
-    ASSERT_TRUE(std::filesystem::remove(Output)); ASSERT_TRUE(std::filesystem::create_directory(Output));
+    ASSERT_TRUE(std::filesystem::remove(Output.CStr())); ASSERT_TRUE(std::filesystem::create_directory(Output.CStr()));
     EXPECT_EQ(CKERR_CANTWRITETOFILE, file.EndSave()); EXPECT_EQ(1, Manager->DataCalls); ExpectFinal(file);
 }
 
@@ -321,7 +322,7 @@ TEST_F(CKFileSaveLifecycleTest, MissingPluginsReturnsBorrowedMutableListAndResta
     EXPECT_EQ(&file.m_PluginsDep, list); CKFilePluginDependencies dependency;
     dependency.m_PluginCategory = CKPLUGIN_BITMAP_READER; dependency.m_Guids.PushBack(ProbeGuid); list->PushBack(dependency);
     EXPECT_EQ(1, file.GetMissingPlugins()->Size()); file.Finalize(); EXPECT_EQ(0, list->Size());
-    ASSERT_EQ(CK_OK, file.StartSave(const_cast<char *>(Output.c_str()))); EXPECT_EQ(list, file.GetMissingPlugins());
+    ASSERT_EQ(CK_OK, file.StartSave(const_cast<char *>(Output.CStr()))); EXPECT_EQ(list, file.GetMissingPlugins());
     EXPECT_EQ(CK_OK, file.EndSave());
 }
 
@@ -350,20 +351,20 @@ TEST_F(CKFileSaveLifecycleTest, IncludeDeduplicatesCaseInsensitivelyAndKeepsOrig
 }
 
 TEST_F(CKFileSaveLifecycleTest, IncludeResolvesSearchCategoryBeforeDeduplicating) {
-    CKTestSaveFile file(Context); Start(file); std::string asset = (Directory / "asset.bin").string();
-    FILE *stream = std::fopen(asset.c_str(), "wb"); ASSERT_NE(nullptr, stream); std::fputc(42, stream); std::fclose(stream);
-    XString path(Directory.string().c_str()); ASSERT_GE(Context->GetPathManager()->AddPath(DATA_PATH_IDX, path), 0);
+    CKTestSaveFile file(Context); Start(file); XText asset = XPathText((Directory / "asset.bin"));
+    FILE *stream = std::fopen(asset.CStr(), "wb"); ASSERT_NE(nullptr, stream); std::fputc(42, stream); std::fclose(stream);
+    XString path(XPathText(Directory).CStr()); ASSERT_GE(Context->GetPathManager()->AddPath(DATA_PATH_IDX, path), 0);
     ASSERT_TRUE(file.IncludeFile(const_cast<char *>("asset.bin"), DATA_PATH_IDX));
     EXPECT_FALSE(file.IncludeFile(const_cast<char *>("asset.bin"), DATA_PATH_IDX));
     ASSERT_EQ(1, file.m_IncludedFiles.Size()); EXPECT_EQ(CK_OK, file.EndSave());
 }
 
 TEST_F(CKFileSaveLifecycleTest, IncludedPayloadUsesBasenameAndExactBytesOutsideCoveredCRCSections) {
-    CKTestSaveFile file(Context); Start(file); std::string asset = (Directory / "Payload.bin").string();
+    CKTestSaveFile file(Context); Start(file); XText asset = XPathText((Directory / "Payload.bin"));
     const unsigned char payload[] = {0, 0xff, 0x31, 0x7f, 0x80};
-    FILE *stream = std::fopen(asset.c_str(), "wb"); ASSERT_NE(nullptr, stream);
+    FILE *stream = std::fopen(asset.CStr(), "wb"); ASSERT_NE(nullptr, stream);
     ASSERT_EQ(sizeof(payload), std::fwrite(payload, 1, sizeof(payload), stream)); std::fclose(stream);
-    ASSERT_TRUE(file.IncludeFile(const_cast<char *>(asset.c_str()), -1)); ASSERT_EQ(CK_OK, file.EndSave());
+    ASSERT_TRUE(file.IncludeFile(const_cast<char *>(asset.CStr()), -1)); ASSERT_EQ(CK_OK, file.EndSave());
     unsigned char bytes[16384]; const int size = Read(bytes, sizeof(bytes)); ASSERT_GT(size, 76);
     const unsigned int end = 64 + Word(bytes, 28) + Word(bytes, 32);
     ASSERT_EQ(end + 4 + 11 + 4 + sizeof(payload), static_cast<unsigned int>(size));
@@ -374,8 +375,8 @@ TEST_F(CKFileSaveLifecycleTest, IncludedPayloadUsesBasenameAndExactBytesOutsideC
 }
 
 TEST_F(CKFileSaveLifecycleTest, MissingDirectIncludeWritesZeroSizeStubWithValidTrailerCount) {
-    CKTestSaveFile file(Context); Start(file); std::string missing = (Directory / "missing.bin").string();
-    ASSERT_TRUE(file.IncludeFile(const_cast<char *>(missing.c_str()), -1)); ASSERT_EQ(CK_OK, file.EndSave());
+    CKTestSaveFile file(Context); Start(file); XText missing = XPathText((Directory / "missing.bin"));
+    ASSERT_TRUE(file.IncludeFile(const_cast<char *>(missing.CStr()), -1)); ASSERT_EQ(CK_OK, file.EndSave());
     unsigned char bytes[16384]; const int size = Read(bytes, sizeof(bytes)); ASSERT_GT(size, 76);
     const unsigned int end = 64 + Word(bytes, 28) + Word(bytes, 32);
     EXPECT_EQ(end + 4 + 11 + 4, static_cast<unsigned int>(size)); EXPECT_EQ(1u, Word(bytes, 72));

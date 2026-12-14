@@ -1,9 +1,9 @@
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <type_traits>
-
 #include "CKBitmapReader.h"
 #include "../../Plugins/ImageReader/BmpReader.h"
 #include "../../Plugins/ImageReader/TgaReader.h"
@@ -176,13 +176,13 @@ TEST(CKBitmapReaderTest, PcxMemoryReadUsesItsLoadOnlyInterfaceAndKnownPlanarByte
 TEST(CKBitmapReaderTest, FileReadReturnsZeroAndPublishesDecodedPixels) {
     CKBYTE bytes[62]; ReaderMakeBmp(bytes);
     BitmapReaderTestFile file;
-    FILE *stream = std::fopen(file.Path.string().c_str(), "wb");
+    FILE *stream = std::fopen(XPathText(file.Path).CStr(), "wb");
     ASSERT_NE(nullptr, stream);
     const size_t written = std::fwrite(bytes, 1, sizeof(bytes), stream);
     EXPECT_EQ(0, std::fclose(stream)); ASSERT_EQ(sizeof(bytes), written);
     BitmapReaderOwner owner(0); ASSERT_NE(nullptr, owner.Reader);
     CKBitmapProperties *properties = nullptr;
-    ASSERT_EQ(0, owner.Reader->ReadFile(file.Path.string().c_str(), &properties));
+    ASSERT_EQ(0, owner.Reader->ReadFile(XPathText(file.Path).CStr(), &properties));
     ReaderExpectPixels(properties);
 }
 
@@ -227,8 +227,8 @@ TEST(CKBitmapReaderTest, SaveFileReturnsBytesWrittenAndPreservesBorrowedSourcePi
     BmpBitmapProperties properties; ReaderSetSavePixels(properties, pixels);
     BitmapReaderOwner owner(0); ASSERT_NE(nullptr, owner.Reader);
     BitmapReaderTestFile file;
-    EXPECT_EQ(62, owner.Reader->SaveFile(file.Path.string().c_str(), &properties));
-    FILE *stream = std::fopen(file.Path.string().c_str(), "rb");
+    EXPECT_EQ(62, owner.Reader->SaveFile(XPathText(file.Path).CStr(), &properties));
+    FILE *stream = std::fopen(XPathText(file.Path).CStr(), "rb");
     ASSERT_NE(nullptr, stream);
     CKBYTE bytes[63] = {}, expected[62]; ReaderMakeBmp(expected);
     const size_t count = std::fread(bytes, 1, sizeof(bytes), stream);
@@ -246,7 +246,7 @@ TEST(CKBitmapReaderTest, PcxUnsupportedSaveReturnsZeroAndNoEncodedBuffer) {
     EXPECT_EQ(0, owner.Reader->SaveMemory(&memory, &properties));
     EXPECT_EQ(nullptr, memory);
     BitmapReaderTestFile file;
-    EXPECT_EQ(0, owner.Reader->SaveFile(file.Path.string().c_str(), &properties));
+    EXPECT_EQ(0, owner.Reader->SaveFile(XPathText(file.Path).CStr(), &properties));
     EXPECT_FALSE(std::filesystem::exists(file.Path));
 }
 

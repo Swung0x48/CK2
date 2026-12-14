@@ -1,5 +1,6 @@
+#include "XText.h"
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -189,12 +190,12 @@ protected:
 #else
         const int pid = getpid();
 #endif
-        Directory = std::filesystem::temp_directory_path() / ("CKBitmapDataImageIo-" + std::to_string(pid)) /
+        Directory = std::filesystem::temp_directory_path() / ("CKBitmapDataImageIo-" + XNumberText(pid)).CStr() /
             ::testing::UnitTest::GetInstance()->current_test_info()->name();
         std::filesystem::create_directories(Directory);
     }
     void TearDown() override { std::filesystem::remove_all(Directory); }
-    XString Path(const char *name) { return XString((Directory / name).string().c_str()); }
+    XString Path(const char *name) { return XString(XPathText((Directory / name)).CStr()); }
     void ExpectReleased(int pixels = 0, int palette = 0) {
         EXPECT_EQ(ImageIo.Created, ImageIo.Released); EXPECT_EQ(pixels, ImageIo.PixelReleases);
         EXPECT_EQ(palette, ImageIo.PaletteReleases); EXPECT_EQ(0, ImageIo.PixelsAtRelease);

@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -14,14 +14,14 @@ int CKGet_AviReader_PluginInfoCount();
 struct AviTimedFile {
     std::filesystem::path Path;
     AviTimedFile(const AviReaderTestData &a){static unsigned sequence=0;char name[80];std::snprintf(name,sizeof(name),"avi-timed-%p-%u.avi",this,++sequence);Path=std::filesystem::temp_directory_path()/name;
-        FILE *f=std::fopen(Path.string().c_str(),"wb");EXPECT_NE(nullptr,f);if(f){EXPECT_EQ(a.Size,std::fwrite(a.Data,1,a.Size,f));EXPECT_EQ(0,std::fclose(f));}}
+        FILE *f=std::fopen(XPathText(Path).CStr(),"wb");EXPECT_NE(nullptr,f);if(f){EXPECT_EQ(a.Size,std::fwrite(a.Data,1,a.Size,f));EXPECT_EQ(0,std::fclose(f));}}
     ~AviTimedFile(){std::error_code e;std::filesystem::remove(Path,e);}
 };
 struct AviTimedReader {
     CKMovieReader *Reader;
     AviTimedReader(){CKGet_AviReader_PluginInfo(0);Reader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0));}
     ~AviTimedReader(){Reader->Release();}
-    CKERROR Open(const AviTimedFile &f){return Reader->OpenFile(const_cast<char*>(f.Path.string().c_str()));}
+    CKERROR Open(const AviTimedFile &f){return Reader->OpenFile(const_cast<char*>(XPathText(f.Path).CStr()));}
 };
 class AVIReaderTimedPaletteTest : public ::testing::Test {
 protected:
@@ -106,7 +106,7 @@ TEST_F(AVIReaderTimedPaletteTest,BadFirstTimedReferenceFailsOpenRatherThanGuessi
 }
 TEST_F(AVIReaderTimedPaletteTest,OtherStreamTimedPaletteDoesNotLeakIntoFirstVideo){
     const unsigned first[]={1,1,1},second[]={2,0,1};AviTimedPaletteData a;a.TwoStreams(first,second);AviTimedFile file(a);AviTimedReader r;ASSERT_EQ(CK_OK,r.Open(file));Pixels(r.Reader,2,2);
-    AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));uint32_t colors[256];ASSERT_TRUE(demuxer.GetFramePalette(1,1,colors));EXPECT_EQ(0xffffff00u,colors[1]);EXPECT_EQ(0xff0000ffu,colors[2]);
+    AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));uint32_t colors[256];ASSERT_TRUE(demuxer.GetFramePalette(1,1,colors));EXPECT_EQ(0xffffff00u,colors[1]);EXPECT_EQ(0xff0000ffu,colors[2]);
     ASSERT_TRUE(demuxer.GetFramePalette(1,2,colors));EXPECT_EQ(0xffff0000u,colors[1]);EXPECT_EQ(0xff00ff00u,colors[2]);
 }
 TEST_F(AVIReaderTimedPaletteTest,ReopenReleasesTimedPaletteEvents){
@@ -114,13 +114,13 @@ TEST_F(AVIReaderTimedPaletteTest,ReopenReleasesTimedPaletteEvents){
     AviOpenDmlPaletteData b;b.Make();AviTimedFile other(b);ASSERT_EQ(CK_OK,r.Open(other));Pixels(r.Reader,0,0);
 }
 TEST_F(AVIReaderTimedPaletteTest,BitmapConsumerSeesTimedPaletteOnHeldPicture){
-    const unsigned d[]={1,1,2};AviTimedPaletteData a;a.Make(DmlVirtual,d,1);AviTimedFile file(a);CKBitmapData b;ASSERT_TRUE(b.LoadMovieFile(XString(file.Path.string().c_str())));
+    const unsigned d[]={1,1,2};AviTimedPaletteData a;a.Make(DmlVirtual,d,1);AviTimedFile file(a);CKBitmapData b;ASSERT_TRUE(b.LoadMovieFile(XString(XPathText(file.Path).CStr())));
     EXPECT_EQ(4,b.GetSlotCount());ASSERT_TRUE(b.SetCurrentSlot(1));EXPECT_EQ(0xffffff00u,b.GetPixel(0,0));EXPECT_EQ(0xff00ff00u,b.GetPixel(0,1));
 }
 TEST_F(AVIReaderTimedPaletteTest,ZeroOffsetAtActualEmptyPayloadRemainsPhysical){
     AviOpenDmlPaletteData a;a.Make(DmlNoPalette);unsigned empty=a.Entries;a.Frame(nullptr,0);a.End(a.Movi);a.End(0);
     unsigned position=a.Index[empty].Offset+8;a.Word(a.VideoIndex+12,1);a.Word(a.VideoIndex+20,position);a.Word(a.VideoIndex+32,0);a.Word(a.VideoIndex+36,0);a.Word(a.FrameCountAt,1);a.Word(a.StreamCountAt,1);
-    AviTimedFile file(a);AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));ASSERT_EQ(1,demuxer.GetFrameCount(0));
+    AviTimedFile file(a);AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));ASSERT_EQ(1,demuxer.GetFrameCount(0));
     EXPECT_EQ(position,demuxer.GetFrameInfo(0,0)->offset);uint32_t colors[256];ASSERT_TRUE(demuxer.GetFramePalette(0,0,colors));EXPECT_EQ(0xffff0000u,colors[1]);EXPECT_EQ(0xffffff00u,colors[2]);
 }
 TEST_F(AVIReaderTimedPaletteTest,Full256ColorTimedEventRestoresUnknownRleState){Recovery(8,1);}
@@ -133,5 +133,5 @@ TEST_F(AVIReaderTimedPaletteTest,FailedOpenThenReopenClearsTimedSteps){
 TEST_F(AVIReaderTimedPaletteTest,OtherStreamBadTimedReferenceIsLocalReadError){
     const unsigned d[]={1,1,1};AviTimedPaletteData a;a.TwoStreams(d,d);unsigned second=a.PaletteIndex+(a.Movi-88)/2;
     a.Word(second+44,a.Read(a.PaletteIndex+32));AviTimedFile file(a);AviTimedReader r;ASSERT_EQ(CK_OK,r.Open(file));Pixels(r.Reader,1,1);
-    AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(file.Path.string().c_str()));uint32_t colors[256];EXPECT_FALSE(demuxer.GetFramePalette(1,1,colors));EXPECT_TRUE(demuxer.GetFramePalette(0,1,colors));EXPECT_EQ(3,demuxer.GetFrameCount(1));
+    AviDemuxer demuxer;ASSERT_TRUE(demuxer.Open(XPathText(file.Path).CStr()));uint32_t colors[256];EXPECT_FALSE(demuxer.GetFramePalette(1,1,colors));EXPECT_TRUE(demuxer.GetFramePalette(0,1,colors));EXPECT_EQ(3,demuxer.GetFrameCount(1));
 }

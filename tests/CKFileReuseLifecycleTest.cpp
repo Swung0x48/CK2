@@ -1,3 +1,5 @@
+#include "XText.h"
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
@@ -57,7 +59,7 @@ protected:
         CKShutdown();
     }
     void WriteInput(const CKTestEmptyFrame &frame) {
-        FILE *file = std::fopen(Input.string().c_str(), "wb");
+        FILE *file = std::fopen(XPathText(Input).CStr(), "wb");
         ASSERT_NE(nullptr, file);
         EXPECT_EQ(sizeof(frame.Bytes), std::fwrite(frame.Bytes, 1, sizeof(frame.Bytes), file));
         EXPECT_EQ(0, std::fclose(file));
@@ -65,8 +67,8 @@ protected:
     void OpenMapped(CKTestReuseFile &file) {
         CKTestEmptyFrame frame;
         WriteInput(frame);
-        std::string path = Input.string();
-        ASSERT_EQ(CK_OK, file.OpenFile(path.data()));
+        XText path = XPathText(Input);
+        ASSERT_EQ(CK_OK, file.OpenFile(path.Data()));
         ASSERT_NE(nullptr, file.m_MappedFile);
         ASSERT_NE(nullptr, file.m_Parser);
     }
@@ -109,7 +111,7 @@ TEST_F(CKFileReuseLifecycleTest, ReopeningTheMappedBaseKeepsItsBackingStorageAli
     void *base = mapping->GetBase();
     ASSERT_EQ(CK_OK, file.OpenMemory(base, static_cast<int>(mapping->GetFileSize())));
     EXPECT_EQ(mapping, file.m_MappedFile);
-    EXPECT_STREQ(Input.string().c_str(), file.m_FileName);
+    EXPECT_STREQ(XPathText(Input).CStr(), file.m_FileName);
     ASSERT_EQ(CK_OK, file.LoadFileData(nullptr));
     EXPECT_EQ(nullptr, file.m_MappedFile);
 }
@@ -148,8 +150,8 @@ TEST_F(CKFileReuseLifecycleTest, CrcFailureAfterMappedOpenCanBeReplacedByValidMe
 TEST_F(CKFileReuseLifecycleTest, MissingFileAfterMappedOpenCanBeReplacedByValidMemory) {
     CKTestReuseFile file(Context);
     OpenMapped(file);
-    std::string missing = Output.string();
-    EXPECT_EQ(CKERR_INVALIDFILE, file.OpenFile(missing.data()));
+    XText missing = XPathText(Output);
+    EXPECT_EQ(CKERR_INVALIDFILE, file.OpenFile(missing.Data()));
     ExpectNoInputSession(file);
     CKTestEmptyFrame memory;
     EXPECT_EQ(CK_OK, file.Load(memory.Bytes, sizeof(memory.Bytes), nullptr));
@@ -160,8 +162,8 @@ TEST_F(CKFileReuseLifecycleTest, BadMappedHeaderCanBeReplacedByExternalMemory) {
     bad.Bytes[56] ^= 1;
     WriteInput(bad);
     CKTestReuseFile file(Context);
-    std::string path = Input.string();
-    EXPECT_EQ(CKERR_FILECRCERROR, file.OpenFile(path.data()));
+    XText path = XPathText(Input);
+    EXPECT_EQ(CKERR_FILECRCERROR, file.OpenFile(path.Data()));
     CKTestEmptyFrame memory;
     ASSERT_EQ(CK_OK, file.OpenMemory(memory.Bytes, sizeof(memory.Bytes)));
     EXPECT_EQ(nullptr, file.m_MappedFile);
@@ -211,21 +213,21 @@ TEST_F(CKFileReuseLifecycleTest, LoadedMemorySessionCanBeReplacedByActualMappedF
 TEST_F(CKFileReuseLifecycleTest, LoadAndSaveCreatesAValidIndependentOutputFile) {
     CKTestEmptyFrame frame(4);
     WriteInput(frame);
-    std::string input = Input.string(), output = Output.string();
+    XText input = XPathText(Input), output = XPathText(Output);
     CKTestReuseFile file(Context);
-    file.LoadAndSave(input.data(), output.data());
+    file.LoadAndSave(input.Data(), output.Data());
     ASSERT_TRUE(std::filesystem::exists(Output));
     EXPECT_EQ(0, Context->GetAttributeManager()->m_Saving);
     EXPECT_FALSE(Context->m_Saving);
-    EXPECT_EQ(CK_OK, file.Load(output.data(), nullptr));
+    EXPECT_EQ(CK_OK, file.Load(output.Data(), nullptr));
     EXPECT_EQ(8u, file.m_FileInfo.FileVersion);
     EXPECT_EQ(4u, file.m_FileInfo.FileWriteMode);
 }
 
 TEST_F(CKFileReuseLifecycleTest, LoadAndSaveFailedInputDoesNotCreateOutputAndAllowsReuse) {
-    std::string missing = Input.string(), output = Output.string();
+    XText missing = XPathText(Input), output = XPathText(Output);
     CKTestReuseFile file(Context);
-    file.LoadAndSave(missing.data(), output.data());
+    file.LoadAndSave(missing.Data(), output.Data());
     EXPECT_FALSE(std::filesystem::exists(Output));
     EXPECT_EQ(0, Context->GetAttributeManager()->m_Saving);
     EXPECT_FALSE(Context->m_Saving);
@@ -236,10 +238,10 @@ TEST_F(CKFileReuseLifecycleTest, LoadAndSaveFailedInputDoesNotCreateOutputAndAll
 TEST_F(CKFileReuseLifecycleTest, LoadAndSaveFailedOutputRestoresAttributeSaveModeAndAllowsReuse) {
     CKTestEmptyFrame frame;
     WriteInput(frame);
-    std::string input = Input.string();
-    std::string directory = std::filesystem::temp_directory_path().string();
+    XText input = XPathText(Input);
+    XText directory = XPathText(std::filesystem::temp_directory_path());
     CKTestReuseFile file(Context);
-    file.LoadAndSave(input.data(), directory.data());
+    file.LoadAndSave(input.Data(), directory.Data());
     EXPECT_EQ(0, Context->GetAttributeManager()->m_Saving);
     EXPECT_FALSE(Context->m_Saving);
     EXPECT_EQ(CK_OK, file.Load(frame.Bytes, sizeof(frame.Bytes), nullptr));

@@ -1,3 +1,5 @@
+#include "XText.h"
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstring>
 #include <cstdio>
@@ -66,7 +68,7 @@ protected:
         if (Context) CKCloseContext(Context); CKShutdown();
     }
     void Write(const CKTestFrame &frame) {
-        FILE *file = std::fopen(Path.string().c_str(), "wb"); ASSERT_NE(nullptr, file);
+        FILE *file = std::fopen(XPathText(Path).CStr(), "wb"); ASSERT_NE(nullptr, file);
         EXPECT_EQ(static_cast<size_t>(frame.Size), std::fwrite(frame.Bytes, 1, frame.Size, file)); std::fclose(file);
     }
     void ExpectModesReset() {
@@ -161,16 +163,16 @@ TEST_F(CKFileLoadLifecycleTest, EmptyLiteralMemoryFrameLoadsAndResetsCallbacks) 
 
 TEST_F(CKFileLoadLifecycleTest, OpenFileAndDirectLoadUseTheActualMappedLiteralFile) {
     CKTestFrame frame; Write(frame); CKTestLoadFile file(Context); CKObjectArray objects;
-    std::string path = Path.string(); ASSERT_EQ(CK_OK, file.OpenFile(path.data()));
+    XText path = XPathText(Path); ASSERT_EQ(CK_OK, file.OpenFile(path.Data()));
     ASSERT_NE(nullptr, file.m_MappedFile); ASSERT_NE(nullptr, file.m_Parser);
-    EXPECT_STREQ(path.c_str(), Context->GetLastCmoLoaded()); ASSERT_EQ(CK_OK, file.LoadFileData(&objects));
+    EXPECT_STREQ(path.CStr(), Context->GetLastCmoLoaded()); ASSERT_EQ(CK_OK, file.LoadFileData(&objects));
     EXPECT_EQ(nullptr, file.m_MappedFile); EXPECT_EQ(nullptr, file.m_Parser);
-    ASSERT_EQ(CK_OK, file.Load(path.data(), &objects)); EXPECT_EQ(0, objects.GetCount());
+    ASSERT_EQ(CK_OK, file.Load(path.Data(), &objects)); EXPECT_EQ(0, objects.GetCount());
 }
 
 TEST_F(CKFileLoadLifecycleTest, OpenFileFailureLeavesNoMappedFileOrFilename) {
     CKTestLoadFile file(Context); EXPECT_EQ(CKERR_INVALIDPARAMETER, file.OpenFile(nullptr));
-    std::string path = Path.string(); EXPECT_EQ(CKERR_INVALIDFILE, file.OpenFile(path.data()));
+    XText path = XPathText(Path); EXPECT_EQ(CKERR_INVALIDFILE, file.OpenFile(path.Data()));
     EXPECT_EQ(nullptr, file.m_MappedFile); EXPECT_EQ(nullptr, file.m_FileName); EXPECT_EQ(nullptr, file.m_Parser);
 }
 
@@ -221,7 +223,7 @@ TEST_F(CKFileLoadLifecycleTest, DataFailureClearsParserMappedStorageAndCallbacks
     CKTestFrame frame; frame.DataSize = 6; Word(frame.Bytes, 24, CKFILE_WHOLECOMPRESSED);
     const unsigned char invalid[] = {0x78,0x9c,0xff,0xff,0xff,0xff}; std::memcpy(frame.Bytes + 72, invalid, 6);
     frame.Refresh(); Word(frame.Bytes, 36, 16); Word(frame.Bytes, 8, 0); Word(frame.Bytes, 8, Adler(frame.Bytes, frame.Size));
-    Write(frame); CKTestLoadFile file(Context); std::string path = Path.string(); ASSERT_EQ(CK_OK, file.OpenFile(path.data()));
+    Write(frame); CKTestLoadFile file(Context); XText path = XPathText(Path); ASSERT_EQ(CK_OK, file.OpenFile(path.Data()));
     Context->SetUserLoadCallback(LoadCallback, this); EXPECT_EQ(CKERR_INVALIDFILE, file.LoadFileData(nullptr));
     EXPECT_EQ(nullptr, file.m_Parser); EXPECT_EQ(nullptr, file.m_MappedFile); EXPECT_FALSE(Context->m_InLoad); ExpectModesReset();
 }
@@ -313,8 +315,8 @@ TEST_F(CKFileLoadLifecycleTest, FinishReleasesUnrecognizedManagerDataBeforeRetur
 }
 
 TEST_F(CKFileLoadLifecycleTest, LoadAndSaveFailureDoesNotStartSavingOrTouchDestination) {
-    CKTestLoadFile file(Context); std::string path = Path.string();
-    file.LoadAndSave(const_cast<char *>("missing-pass35-input.cmo"), path.data());
+    CKTestLoadFile file(Context); XText path = XPathText(Path);
+    file.LoadAndSave(const_cast<char *>("missing-pass35-input.cmo"), path.Data());
     EXPECT_FALSE(std::filesystem::exists(Path)); EXPECT_FALSE(Context->m_Saving);
     EXPECT_EQ(0, Context->GetAttributeManager()->m_Saving);
 }
@@ -379,16 +381,16 @@ TEST_F(CKFileLoadLifecycleTest, WholeCompressionFlagPermitsUncompressedEqualSize
 
 TEST_F(CKFileLoadLifecycleTest, CompressedObjectsReadIncludedFileFromOriginalTail) {
     CKTestFrame frame; frame.HeaderSize=12; Word(frame.Bytes,68,4); Word(frame.Bytes,72,1); ManagerFrame(frame,true);
-    const std::string name=Path.filename().string()+".bin";
+    const XText name=XPathText(Path.filename())+".bin";
     const XString folder=Context->GetPathManager()->GetVirtoolsTemporaryFolder();
-    const std::filesystem::path output=std::filesystem::path(folder.CStr())/name;
+    const std::filesystem::path output=std::filesystem::path(folder.CStr())/name.CStr();
     std::error_code ignored; std::filesystem::remove(output,ignored);
-    int tail=frame.Size; Word(frame.Bytes,tail,static_cast<unsigned int>(name.size())); tail+=4;
-    std::memcpy(frame.Bytes+tail,name.data(),name.size()); tail+=static_cast<int>(name.size());
+    int tail=frame.Size; Word(frame.Bytes,tail,static_cast<unsigned int>(name.Size())); tail+=4;
+    std::memcpy(frame.Bytes+tail,name.Data(),name.Size()); tail+=static_cast<int>(name.Size());
     Word(frame.Bytes,tail,5); tail+=4; const unsigned char payload[]={0,0x80,0xff,17,43};
     std::memcpy(frame.Bytes+tail,payload,5); frame.Size=tail+5;
     CKTestLoadFile file(Context); ASSERT_EQ(CK_OK,file.Load(frame.Bytes,frame.Size,nullptr));
-    FILE *included=std::fopen(output.string().c_str(),"rb");
+    FILE *included=std::fopen(XPathText(output).CStr(),"rb");
     EXPECT_NE(nullptr,included);
     if(included) { unsigned char actual[6]={}; EXPECT_EQ(5u,std::fread(actual,1,6,included));
         EXPECT_EQ(0,std::memcmp(payload,actual,5)); std::fclose(included); }
@@ -442,12 +444,12 @@ TEST_F(CKFileLoadLifecycleTest, FailedLegacyDependencyPreloadCannotBecomeASucces
 }
 
 TEST_F(CKFileLoadLifecycleTest, LoadAndSaveConvertsLiteralObjectAndRestoresAttributeSavingFlag) {
-    CKTestFrame frame(true); Write(frame); CKTestLoadFile file(Context); std::string source=Path.string();
-    std::filesystem::path destination=Path; destination+=".new"; std::string output=destination.string();
+    CKTestFrame frame(true); Write(frame); CKTestLoadFile file(Context); XText source=XPathText(Path);
+    std::filesystem::path destination=Path; destination+=".new"; XText output=XPathText(destination);
     std::error_code ignored; std::filesystem::remove(destination,ignored);
-    file.LoadAndSave(source.data(),output.data()); EXPECT_TRUE(std::filesystem::exists(destination));
+    file.LoadAndSave(source.Data(),output.Data()); EXPECT_TRUE(std::filesystem::exists(destination));
     EXPECT_FALSE(Context->m_Saving); EXPECT_EQ(0,Context->GetAttributeManager()->m_Saving);
-    FILE *saved=std::fopen(output.c_str(),"rb"); ASSERT_NE(nullptr,saved); unsigned char header[64]={};
+    FILE *saved=std::fopen(output.CStr(),"rb"); ASSERT_NE(nullptr,saved); unsigned char header[64]={};
     EXPECT_EQ(64u,std::fread(header,1,64,saved)); std::fclose(saved);
     EXPECT_EQ(0,std::memcmp(header,"Nemo",4)); EXPECT_EQ(8,header[16]); EXPECT_EQ(1,header[44]);
     std::filesystem::remove(destination,ignored);

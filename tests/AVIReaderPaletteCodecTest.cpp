@@ -1,5 +1,5 @@
+#include "XPathText.h"
 #include "CKPluginFixtureConfig.h"
-
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <filesystem>
@@ -15,7 +15,7 @@ struct AviPaletteFile {
     std::filesystem::path Path;
     AviPaletteFile(const AviReaderTestData &a) {
         static unsigned sequence=0; char name[80]; std::snprintf(name,sizeof(name),"avi-palette-%p-%u.avi",this,++sequence);
-        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(Path.string().c_str(),"wb");
+        Path=std::filesystem::temp_directory_path()/name; FILE *f=std::fopen(XPathText(Path).CStr(),"wb");
         EXPECT_NE(nullptr,f); if(f) { EXPECT_EQ(a.Size,std::fwrite(a.Data,1,a.Size,f)); EXPECT_EQ(0,std::fclose(f)); }
     }
     ~AviPaletteFile() { std::error_code error; std::filesystem::remove(Path,error); }
@@ -24,7 +24,7 @@ struct AviPaletteReader {
     CKMovieReader *Reader;
     AviPaletteReader() { CKGet_AviReader_PluginInfo(0); Reader=static_cast<CKMovieReader*>(CKGet_AviReader_Reader(0)); }
     ~AviPaletteReader() { Reader->Release(); }
-    CKERROR Open(const AviPaletteFile &file) { return Reader->OpenFile(const_cast<char*>(file.Path.string().c_str())); }
+    CKERROR Open(const AviPaletteFile &file) { return Reader->OpenFile(const_cast<char*>(XPathText(file.Path).CStr())); }
     CKMovieProperties *Frame(int frame) {
         CKMovieProperties *p=nullptr; EXPECT_EQ(CK_OK,Reader->ReadFrame(frame,&p)); return p;
     }
@@ -113,7 +113,7 @@ TEST_F(AVIReaderPaletteCodecTest, RawDibHandlerDoesNotOverrideUncompressedBitmap
 }
 TEST_F(AVIReaderPaletteCodecTest, BitmapConsumerSeesRecoloredDroppedSlotAndOwnsItsSurface) {
     AviReaderTestData a; MakeAviPaletteSample(a,8,1); AviPaletteFile file(a); CKBitmapData bitmap;
-    ASSERT_TRUE(bitmap.LoadMovieFile(XString(file.Path.string().c_str()))); ASSERT_TRUE(bitmap.SetCurrentSlot(2));
+    ASSERT_TRUE(bitmap.LoadMovieFile(XString(XPathText(file.Path).CStr()))); ASSERT_TRUE(bitmap.SetCurrentSlot(2));
     EXPECT_EQ(0xffffff00u,bitmap.GetPixel(0,0)); EXPECT_EQ(0xff00ff00u,bitmap.GetPixel(0,1));
     ASSERT_TRUE(bitmap.SetCurrentSlot(0)); EXPECT_EQ(0xff0000ffu,bitmap.GetPixel(0,0)); EXPECT_EQ(0xffff0000u,bitmap.GetPixel(0,1));
 }

@@ -1,8 +1,9 @@
+#include "XText.h"
+#include "XPathText.h"
 #include <gtest/gtest.h>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <string>
 #include "CKAll.h"
 
 static const CKGUID SessionGuid(0x38112233, 0x38445566);
@@ -133,7 +134,7 @@ protected:
         ASSERT_EQ(CK_OK, CKCreateContext(&Context, nullptr, 0, 0));
         Context->SetFileWriteMode(CKFILE_UNCOMPRESSED);
         Directory = std::filesystem::temp_directory_path() /
-            (std::string("ckfile-pass38-") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
+            (XText("ckfile-pass38-") + ::testing::UnitTest::GetInstance()->current_test_info()->name()).CStr();
         std::filesystem::create_directories(Directory);
     }
     void TearDown() override {
@@ -145,9 +146,9 @@ protected:
         CKTestSessionManager *manager = new CKTestSessionManager(Context);
         EXPECT_EQ(CK_OK, Context->RegisterNewManager(manager)); return manager;
     }
-    std::string Path(const char *name) { return (Directory / name).string(); }
-    void Write(const std::string &path, const CKTestSessionFrame &frame) {
-        FILE *stream = std::fopen(path.c_str(), "wb"); ASSERT_NE(nullptr, stream);
+    XText Path(const char *name) { return XPathText((Directory / name)); }
+    void Write(const XText &path, const CKTestSessionFrame &frame) {
+        FILE *stream = std::fopen(path.CStr(), "wb"); ASSERT_NE(nullptr, stream);
         EXPECT_EQ(static_cast<size_t>(frame.Size), std::fwrite(frame.Bytes, 1, frame.Size, stream));
         EXPECT_EQ(0, std::fclose(stream));
     }
@@ -234,9 +235,9 @@ TEST_F(CKFileLoadSessionTest, RepeatedLoadRearmsCallbacksAndAppendsOnlyNewlyLoad
 
 TEST_F(CKFileLoadSessionTest, ManagerPayloadAndProgressRepeatAcrossMappedAndMemoryLoads) {
     CKTestSessionManager *manager = Manager(); CKTestUIProbe ui{Context}; Context->SetInterfaceMode(TRUE, ObserveUI, &ui);
-    CKTestSessionFrame frame(true); std::string input = Path("source.cmo"); Write(input, frame);
+    CKTestSessionFrame frame(true); XText input = Path("source.cmo"); Write(input, frame);
     CKFile file(Context); CKObjectArray objects;
-    ASSERT_EQ(CK_OK, file.Load(input.data(), &objects)); ASSERT_EQ(CK_OK, file.Load(frame.Bytes, frame.Size, &objects));
+    ASSERT_EQ(CK_OK, file.Load(input.Data(), &objects)); ASSERT_EQ(CK_OK, file.Load(frame.Bytes, frame.Size, &objects));
     EXPECT_EQ(2, manager->PreLoads); EXPECT_EQ(2, manager->PostLoads); EXPECT_EQ(2, manager->DataLoads);
     ASSERT_EQ(2, ui.LoadCount); EXPECT_EQ(1, ui.Loaded[0]); EXPECT_EQ(1, ui.Loaded[1]);
     EXPECT_EQ(1, ui.Totals[0]); EXPECT_EQ(1, ui.Totals[1]); EXPECT_EQ(2, objects.GetCount());
@@ -246,48 +247,48 @@ TEST_F(CKFileLoadSessionTest, ManagerPayloadAndProgressRepeatAcrossMappedAndMemo
 
 TEST_F(CKFileLoadSessionTest, ConsecutiveSaveSessionsResetObjectMasksFlagsAndOutputSummary) {
     CKTestSessionManager *manager = Manager(); CKObject *object = Existing(); ASSERT_NE(nullptr, object);
-    std::string first = Path("first.cmo"), second = Path("second.cmo"); CKFile file(Context);
-    ASSERT_EQ(CK_OK, file.StartSave(first.data(), 0x3811)); file.SaveObject(object); ASSERT_EQ(CK_OK, file.EndSave());
+    XText first = Path("first.cmo"), second = Path("second.cmo"); CKFile file(Context);
+    ASSERT_EQ(CK_OK, file.StartSave(first.Data(), 0x3811)); file.SaveObject(object); ASSERT_EQ(CK_OK, file.EndSave());
     EXPECT_EQ(0x3811u, manager->SaveFlags); EXPECT_EQ(1u, file.m_FileInfo.ObjectCount);
-    ASSERT_EQ(CK_OK, file.StartSave(second.data(), 0x3822)); file.SaveObject(object); ASSERT_EQ(CK_OK, file.EndSave());
+    ASSERT_EQ(CK_OK, file.StartSave(second.Data(), 0x3822)); file.SaveObject(object); ASSERT_EQ(CK_OK, file.EndSave());
     EXPECT_EQ(0x3822u, manager->SaveFlags); EXPECT_EQ(2, manager->PreSaves); EXPECT_EQ(2, manager->PostSaves);
     EXPECT_EQ(2, manager->DataSaves); EXPECT_FALSE(Context->m_Saving); EXPECT_EQ(0u, file.m_Flags);
     EXPECT_EQ(0, file.m_FileObjects.Size()); EXPECT_EQ(1u, file.m_FileInfo.ObjectCount);
-    FILE *stream = std::fopen(second.c_str(), "rb"); ASSERT_NE(nullptr, stream); unsigned char bytes[64] = {};
+    FILE *stream = std::fopen(second.CStr(), "rb"); ASSERT_NE(nullptr, stream); unsigned char bytes[64] = {};
     EXPECT_EQ(64u, std::fread(bytes, 1, sizeof(bytes), stream)); EXPECT_EQ(0, std::fclose(stream));
     EXPECT_EQ(1u, Get(bytes, 44)); EXPECT_EQ(object->GetID(), Get(bytes, 48));
 }
 
 TEST_F(CKFileLoadSessionTest, LoadAndSaveUsesSourceWriteModeAndConversionFlagsDuringRealManagerSave) {
     CKTestSessionManager *manager = Manager(); CKTestSessionFrame frame(true, CKFILE_WHOLECOMPRESSED);
-    std::string input = Path("source.cmo"), output = Path("converted.cmo"); Write(input, frame);
-    CKFile file(Context); file.LoadAndSave(input.data(), output.data());
+    XText input = Path("source.cmo"), output = Path("converted.cmo"); Write(input, frame);
+    CKFile file(Context); file.LoadAndSave(input.Data(), output.Data());
     EXPECT_EQ(1, manager->DataLoads); EXPECT_EQ(1, manager->DataSaves); EXPECT_EQ(0u, manager->SaveFlags);
     EXPECT_EQ(1, manager->AttributeSaving); EXPECT_EQ(0, Context->GetAttributeManager()->m_Saving);
     EXPECT_EQ(CKFILE_WHOLECOMPRESSED, Context->GetFileWriteMode()); EXPECT_FALSE(Context->m_Saving);
-    FILE *stream = std::fopen(output.c_str(), "rb"); ASSERT_NE(nullptr, stream); unsigned char bytes[64] = {};
+    FILE *stream = std::fopen(output.CStr(), "rb"); ASSERT_NE(nullptr, stream); unsigned char bytes[64] = {};
     EXPECT_EQ(64u, std::fread(bytes, 1, sizeof(bytes), stream)); EXPECT_EQ(0, std::fclose(stream));
     EXPECT_EQ(8u, Get(bytes, 16)); EXPECT_EQ(unsigned(CKFILE_WHOLECOMPRESSED), Get(bytes, 24)); EXPECT_EQ(1u, Get(bytes, 44));
-    CKObjectArray objects; ASSERT_EQ(CK_OK, file.Load(output.data(), &objects)); EXPECT_EQ(1, objects.GetCount());
+    CKObjectArray objects; ASSERT_EQ(CK_OK, file.Load(output.Data(), &objects)); EXPECT_EQ(1, objects.GetCount());
     EXPECT_EQ(2, manager->DataLoads); ExpectChoiceCleared();
 }
 
 TEST_F(CKFileLoadSessionTest, LoadAndSaveSamePathReleasesMappingBeforeReplacingTheInput) {
-    CKTestSessionManager *manager = Manager(); CKTestSessionFrame frame(true); std::string path = Path("in-place.cmo"); Write(path, frame);
-    CKFile file(Context); file.LoadAndSave(path.data(), path.data());
+    CKTestSessionManager *manager = Manager(); CKTestSessionFrame frame(true); XText path = Path("in-place.cmo"); Write(path, frame);
+    CKFile file(Context); file.LoadAndSave(path.Data(), path.Data());
     EXPECT_EQ(1, manager->DataSaves); EXPECT_FALSE(Context->m_Saving); EXPECT_EQ(nullptr, file.m_MappedFile);
-    EXPECT_EQ(nullptr, file.m_Parser); ASSERT_EQ(CK_OK, file.Load(path.data(), nullptr)); EXPECT_EQ(2, manager->DataLoads);
+    EXPECT_EQ(nullptr, file.m_Parser); ASSERT_EQ(CK_OK, file.Load(path.Data(), nullptr)); EXPECT_EQ(2, manager->DataLoads);
     EXPECT_EQ(1u, file.m_FileInfo.ObjectCount); EXPECT_EQ(0, Context->GetAttributeManager()->m_Saving);
 }
 
 TEST_F(CKFileLoadSessionTest, ConsecutiveConversionsDoNotLeakPreviousWriteModesOrObjectQueues) {
     CKTestSessionManager *manager = Manager(); CKTestSessionFrame plain(true), packed(true, CKFILE_WHOLECOMPRESSED);
-    std::string source1 = Path("plain.cmo"), source2 = Path("packed.cmo"), output1 = Path("out1.cmo"), output2 = Path("out2.cmo");
+    XText source1 = Path("plain.cmo"), source2 = Path("packed.cmo"), output1 = Path("out1.cmo"), output2 = Path("out2.cmo");
     Write(source1, plain); Write(source2, packed); CKFile file(Context);
-    file.LoadAndSave(source2.data(), output2.data()); file.LoadAndSave(source1.data(), output1.data());
+    file.LoadAndSave(source2.Data(), output2.Data()); file.LoadAndSave(source1.Data(), output1.Data());
     EXPECT_EQ(2, manager->DataLoads); EXPECT_EQ(2, manager->DataSaves); EXPECT_EQ(2, manager->PreSaves); EXPECT_EQ(2, manager->PostSaves);
     EXPECT_EQ(CKFILE_UNCOMPRESSED, Context->GetFileWriteMode()); EXPECT_EQ(1u, file.m_FileInfo.ObjectCount);
     EXPECT_EQ(0, file.m_FileObjects.Size()); EXPECT_EQ(0, file.m_ObjectsHashTable.Size()); EXPECT_EQ(0u, file.m_Flags);
-    CKObjectArray objects; ASSERT_EQ(CK_OK, file.Load(output1.data(), &objects)); EXPECT_EQ(1, objects.GetCount());
+    CKObjectArray objects; ASSERT_EQ(CK_OK, file.Load(output1.Data(), &objects)); EXPECT_EQ(1, objects.GetCount());
     EXPECT_EQ(3, manager->DataLoads); EXPECT_EQ(0, Context->GetAttributeManager()->m_Saving); ExpectChoiceCleared();
 }
