@@ -14,8 +14,9 @@ CKPluginInfo *CKGet_ImageReader_PluginInfo(int index);
 
 // Observe actual codec array deletion without substituting the codec or allocator.
 // All production translation units in this executable use these replaceable operators.
-static void *ImageWatchedAllocation = nullptr;
-static int ImageWatchedDeletes = 0;
+// Read and write the watch state even when the compiler inlines a delete-expression.
+static void *volatile ImageWatchedAllocation = nullptr;
+static volatile int ImageWatchedDeletes = 0;
 
 void operator delete[](void *memory) noexcept {
     if (memory && memory == ImageWatchedAllocation)
@@ -33,6 +34,7 @@ struct ImageAllocationWatch {
         ImageWatchedDeletes = 0;
     }
     ~ImageAllocationWatch() { ImageWatchedAllocation = nullptr; }
+    int DeleteCount() const { return ImageWatchedDeletes; }
 };
 
 struct ImageLifecycleReader {
@@ -188,7 +190,7 @@ TEST(CKImageReaderPropertyLifecycleTest, UpdatingDefaultsDoesNotReplaceOrRelease
         ASSERT_EQ(0, owner.Reader->ReadMemory(bytes, size, &decoded));
         ImageAllocationWatch watch(decoded->m_Data);
         ASSERT_NE(nullptr, ImageLifecycleSetOptions(owner.Reader, i, borrowed, palette));
-        EXPECT_EQ(0, ImageWatchedDeletes);
+        EXPECT_EQ(0, watch.DeleteCount());
         ImageLifecycleExpectPixels(decoded);
     }
 }
@@ -206,11 +208,11 @@ TEST(CKImageReaderPropertyLifecycleTest, SuccessfulMemoryReadReleasesThePrevious
         ImageLifecycleSample(i, bytes, true);
         ASSERT_EQ(0, owner.Reader->ReadMemory(bytes, size, &second));
         EXPECT_EQ(decoded, second);
-        EXPECT_EQ(1, ImageWatchedDeletes);
+        EXPECT_EQ(1, watch.DeleteCount());
         ImageLifecycleExpectPixels(second, true);
         owner.Release();
-        EXPECT_EQ(1, ImageWatchedDeletes);
-        if (!ImageWatchedDeletes) ::operator delete[](oldPixels); // Clean up the reproduced pre-fix leak.
+        EXPECT_EQ(1, watch.DeleteCount());
+        if (!watch.DeleteCount()) ::operator delete[](oldPixels); // Clean up the reproduced pre-fix leak.
     }
 }
 
@@ -234,11 +236,11 @@ TEST(CKImageReaderPropertyLifecycleTest, SuccessfulFileReadReleasesThePreviousAl
         ImageAllocationWatch watch(oldPixels);
         ASSERT_EQ(0, owner.Reader->ReadFile(const_cast<char *>(XPathText(file.Path).CStr()), &second));
         EXPECT_EQ(decoded, second);
-        EXPECT_EQ(1, ImageWatchedDeletes);
+        EXPECT_EQ(1, watch.DeleteCount());
         ImageLifecycleExpectPixels(second, true);
         owner.Release();
-        EXPECT_EQ(1, ImageWatchedDeletes);
-        if (!ImageWatchedDeletes) ::operator delete[](oldPixels);
+        EXPECT_EQ(1, watch.DeleteCount());
+        if (!watch.DeleteCount()) ::operator delete[](oldPixels);
     }
 }
 
@@ -256,10 +258,10 @@ TEST(CKImageReaderPropertyLifecycleTest, RejectedHeaderPreservesThePreviousImage
         EXPECT_NE(0, owner.Reader->ReadMemory(&invalid, 1, &failed));
         EXPECT_EQ(decoded, failed);
         EXPECT_EQ(oldPixels, decoded->m_Data);
-        EXPECT_EQ(0, ImageWatchedDeletes);
+        EXPECT_EQ(0, watch.DeleteCount());
         ImageLifecycleExpectPixels(decoded);
         owner.Release();
-        EXPECT_EQ(1, ImageWatchedDeletes);
+        EXPECT_EQ(1, watch.DeleteCount());
     }
 }
 
@@ -275,7 +277,7 @@ TEST(CKImageReaderPropertyLifecycleTest, TruncatedTgaRlePreservesThePreviousImag
     EXPECT_NE(0, owner.Reader->ReadMemory(bytes, 21, &failed));
     EXPECT_EQ(decoded, failed);
     EXPECT_EQ(oldPixels, decoded->m_Data);
-    EXPECT_EQ(0, ImageWatchedDeletes);
+    EXPECT_EQ(0, watch.DeleteCount());
     ImageLifecycleExpectPixels(decoded);
 }
 
@@ -306,7 +308,7 @@ TEST(CKImageReaderPropertyLifecycleTest, ReaderDestructionReleasesItsLatestPixel
         ASSERT_EQ(0, owner.Reader->ReadMemory(bytes, size, &decoded));
         ImageAllocationWatch watch(decoded->m_Data);
         owner.Release();
-        EXPECT_EQ(1, ImageWatchedDeletes);
+        EXPECT_EQ(1, watch.DeleteCount());
     }
 }
 
@@ -316,11 +318,11 @@ TEST(CKImageReaderPropertyLifecycleTest, FreeBitmapDataClearsTheAliasToTheReleas
     properties.m_Format.Image = static_cast<CKBYTE *>(properties.m_Data);
     ImageAllocationWatch watch(properties.m_Data);
     ImageReader::FreeBitmapData(&properties);
-    EXPECT_EQ(1, ImageWatchedDeletes);
+    EXPECT_EQ(1, watch.DeleteCount());
     EXPECT_EQ(nullptr, properties.m_Data);
     EXPECT_EQ(nullptr, properties.m_Format.Image);
     ImageReader::FreeBitmapData(&properties);
-    EXPECT_EQ(1, ImageWatchedDeletes);
+    EXPECT_EQ(1, watch.DeleteCount());
 }
 
 TEST(CKImageReaderPropertyLifecycleTest, FreeBitmapDataLeavesUnrelatedBorrowedViewsAndPaletteAlone) {
@@ -331,7 +333,7 @@ TEST(CKImageReaderPropertyLifecycleTest, FreeBitmapDataLeavesUnrelatedBorrowedVi
     properties.m_Format.ColorMap = palette;
     ImageAllocationWatch watch(properties.m_Data);
     ImageReader::FreeBitmapData(&properties);
-    EXPECT_EQ(1, ImageWatchedDeletes);
+    EXPECT_EQ(1, watch.DeleteCount());
     EXPECT_EQ(nullptr, properties.m_Data);
     EXPECT_EQ(borrowed, properties.m_Format.Image);
     EXPECT_EQ(palette, properties.m_Format.ColorMap);
