@@ -177,6 +177,10 @@ public:
     CKGUID GetSecureGuid();
     CKDWORD GetStartOptions();
     WIN_HANDLE GetMainWindow();
+#ifdef __ANDROID__
+    // A host may lose its native window while keeping the logical context.
+    void SetMainWindow(WIN_HANDLE window) { m_MainWindow = window; }
+#endif
     int GetSelectedRenderEngine();
 
     //----------------------------------------------------------------
