@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "CKAll.h"
+#include "CKDebugContext.h"
 
 class CKRuntimeFixture : public ::testing::Test {
 protected:
@@ -464,6 +465,41 @@ TEST_F(CKRuntimeFixture, BalancedActivityRequestsRegisterAnInactiveOwner) {
     manager->RemoveObjectNextFrame(owner);
     manager->ManageObjectsActivity();
     EXPECT_EQ(before, manager->GetObjectsCount());
+    context_->DestroyObject(owner);
+}
+
+TEST_F(CKRuntimeFixture, DebuggerAppliesNextFrameActivationAtTheSameBoundaryAsExecute) {
+    auto *manager = context_->GetBehaviorManager();
+    auto *debug = context_->GetDebugContext();
+    auto *owner = static_cast<CKBeObject *>(context_->CreateObject(CKCID_BEOBJECT));
+    auto *root = CreateFunctionBehavior(context_, "debugRoot", CountDestinationExec);
+    ASSERT_NE(nullptr, owner);
+    ASSERT_NE(nullptr, root);
+    root->SetCompatibleClassID(CKCID_BEOBJECT);
+    ASSERT_EQ(CK_OK, owner->AddScript(root));
+    ASSERT_EQ(CK_OK, manager->AddObject(owner));
+
+    gDestinationExecCount = 0;
+    root->Activate(FALSE, FALSE);
+    ASSERT_EQ(CK_OK, manager->ExecuteDebugStart(16.f));
+    // A request made after frame setup belongs to the following frame.
+    root->ModifyFlags(CKBEHAVIOR_ACTIVATENEXTFRAME, 0);
+    while (debug->DebugStep()) {}
+    debug->Clear();
+    EXPECT_EQ(0, gDestinationExecCount);
+    EXPECT_NE(0u, root->GetFlags() & CKBEHAVIOR_ACTIVATENEXTFRAME);
+
+    ASSERT_EQ(CK_OK, manager->ExecuteDebugStart(16.f));
+    while (debug->DebugStep()) {}
+    debug->Clear();
+    EXPECT_EQ(1, gDestinationExecCount);
+    EXPECT_EQ(0u, root->GetFlags() & CKBEHAVIOR_ACTIVATENEXTFRAME);
+
+    root->Activate(TRUE, FALSE);
+    ASSERT_EQ(CK_OK, manager->Execute(16.f));
+    EXPECT_EQ(2, gDestinationExecCount);
+    manager->RemoveObjectNextFrame(owner);
+    manager->ManageObjectsActivity();
     context_->DestroyObject(owner);
 }
 

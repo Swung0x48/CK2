@@ -5,20 +5,8 @@
 #include "CKStateChunk.h"
 #include "CKCharacter.h"
 
-CKERROR CKBehaviorManager::Execute(float delta) {
-    VxTimeProfiler totalProfiler;
-    VxTimeProfiler behaviorProfiler;
-
-    // Setup execution context
-    m_Context->m_DeferDestroyObjects = TRUE;
-    m_Context->m_BehaviorContext.CurrentScene = m_Context->GetCurrentScene();
-    m_Context->m_BehaviorContext.DeltaTime = delta;
-
-    // Update object activation states
-    ManageObjectsActivity();
-
-    // Process behavior activation first
-    for (XObjectPointerArray::Iterator it = m_BeObjects.Begin(); it != m_BeObjects.End(); ++it) {
+static void ActivateFrameScripts(XObjectPointerArray &objects) {
+    for (XObjectPointerArray::Iterator it = objects.Begin(); it != objects.End(); ++it) {
         CKBeObject *beo = (CKBeObject *) *it;
         if (!beo) continue;
 
@@ -36,6 +24,19 @@ CKERROR CKBehaviorManager::Execute(float delta) {
             }
         }
     }
+}
+
+CKERROR CKBehaviorManager::Execute(float delta) {
+    VxTimeProfiler totalProfiler;
+    VxTimeProfiler behaviorProfiler;
+
+    // Setup execution context
+    m_Context->m_DeferDestroyObjects = TRUE;
+    m_Context->m_BehaviorContext.CurrentScene = m_Context->GetCurrentScene();
+    m_Context->m_BehaviorContext.DeltaTime = delta;
+
+    ManageObjectsActivity();
+    ActivateFrameScripts(m_BeObjects);
 
     // Main execution loop
     for (XObjectPointerArray::Iterator it = m_BeObjects.Begin(); it != m_BeObjects.End(); ++it) {
@@ -78,6 +79,7 @@ CKERROR CKBehaviorManager::ExecuteDebugStart(float delta) {
     m_Context->m_BehaviorContext.CurrentScene = m_Context->GetCurrentScene();
     m_Context->m_BehaviorContext.DeltaTime = delta;
     ManageObjectsActivity();
+    ActivateFrameScripts(m_BeObjects);
     m_Context->m_DebugContext->Init(m_BeObjects, delta);
     return CK_OK;
 }
