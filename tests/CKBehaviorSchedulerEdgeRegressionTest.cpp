@@ -503,6 +503,142 @@ TEST_F(CKRuntimeFixture, DebuggerAppliesNextFrameActivationAtTheSameBoundaryAsEx
     context_->DestroyObject(owner);
 }
 
+#ifdef CK2_ENABLE_RUNTIME_SNAPSHOT
+#include "CKRuntimeSnapshot.h"
+
+namespace {
+struct SnapshotWorld {
+    CKContext *ctx = nullptr;
+    CKBehavior *root = nullptr, *source = nullptr;
+    CKBehaviorLink *link = nullptr;
+    CKBeObject *owner = nullptr;
+    CKParameterLocal *counter = nullptr;
+    CKMessageType event = 0;
+
+    SnapshotWorld() {
+        CKCreateContext(&ctx, nullptr, 0, 0);
+        root = static_cast<CKBehavior *>(ctx->CreateObject(CKCID_BEHAVIOR, "Graph"));
+        root->UseGraph();
+        source = CreateFunctionBehavior(ctx, "Pulse", OneShotActivateOutput);
+        auto *dest = CreateFunctionBehavior(ctx, "Sink", CountDestinationExec);
+        link = CreateLink(ctx, source->CreateOutput("Pulse"), dest->CreateInput("Sink"), 2);
+        root->AddSubBehavior(source);
+        root->AddSubBehavior(dest);
+        root->AddSubBehaviorLink(link);
+        owner = static_cast<CKBeObject *>(ctx->CreateObject(CKCID_BEOBJECT, "Owner"));
+        counter = ctx->CreateCKParameterLocal("Counter", CKPGUID_INT);
+        event = ctx->GetMessageManager()->AddMessageType("Tick");
+    }
+    ~SnapshotWorld() { CKCloseContext(ctx); }
+};
+}
+
+TEST_F(CKRuntimeFixture, SnapshotResumesDelayedLinkInFreshContextExactlyOnce) {
+    XArray<CKBYTE> data;
+    int expected;
+    gDestinationExecCount = 0;
+    {
+        SnapshotWorld a;
+        a.source->Activate(TRUE, FALSE);
+        a.root->Activate(TRUE, FALSE);
+        a.root->Execute(16);
+        ASSERT_EQ(0, gDestinationExecCount);
+        a.ctx->SetRandomSeed(984);
+        int value = 71;
+        a.counter->SetValue(&value);
+        a.ctx->GetBehaviorManager()->AddObjectNextFrame(a.owner);
+        a.ctx->GetMessageManager()->SendMessageSingle(a.event, a.owner);
+        ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Capture(a.ctx, 91, data));
+        expected = a.ctx->Random();
+        a.root->Execute(16);
+        EXPECT_EQ(0, gDestinationExecCount);
+        a.root->Execute(16);
+        EXPECT_EQ(1, gDestinationExecCount);
+    }
+    SnapshotWorld b;
+    ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Restore(b.ctx, 91, data.Begin(), data.Size()));
+    EXPECT_FALSE(b.ctx->IsPlaying());
+    EXPECT_EQ(expected, b.ctx->Random());
+    int value = 0;
+    b.counter->GetValue(&value);
+    EXPECT_EQ(71, value);
+    XArray<CKBYTE> copy;
+    b.ctx->SetRandomSeed(984);
+    ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Capture(b.ctx, 91, copy));
+    ASSERT_EQ(data.Size(), copy.Size());
+    EXPECT_EQ(0, memcmp(data.Begin(), copy.Begin(), copy.Size()));
+    b.ctx->GetBehaviorManager()->ManageObjectsActivity();
+    EXPECT_EQ(b.owner, b.ctx->GetBehaviorManager()->GetObject(0));
+    b.root->Execute(16);
+    EXPECT_EQ(1, gDestinationExecCount);
+    b.root->Execute(16);
+    b.root->Execute(16);
+    EXPECT_EQ(2, gDestinationExecCount);
+}
+
+TEST_F(CKRuntimeFixture, SnapshotRestoresTimeScaleAndDeltaLimits) {
+    SnapshotWorld source;
+    auto *clock = source.ctx->GetTimeManager();
+    clock->SetTimeScaleFactor(.5f);
+    clock->OnCKPlay();
+    clock->SetMinimumDeltaTime(22);
+    clock->SetMaximumDeltaTime(22);
+    ASSERT_EQ(CK_OK, clock->PreProcess());
+    clock->SetMinimumDeltaTime(34);
+    clock->SetMaximumDeltaTime(34);
+    XArray<CKBYTE> data;
+    ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Capture(source.ctx, 123, data));
+    SnapshotWorld destination;
+    ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Restore(destination.ctx, 123, data.Begin(), data.Size()));
+    auto *restored = destination.ctx->GetTimeManager();
+    EXPECT_EQ(clock->GetMainTickCount(), restored->GetMainTickCount());
+    EXPECT_FLOAT_EQ(11.f, restored->GetAbsoluteTime());
+    restored->OnCKPlay();
+    ASSERT_EQ(CK_OK, restored->PreProcess());
+    EXPECT_FLOAT_EQ(34.f, restored->GetMinimumDeltaTime());
+    EXPECT_FLOAT_EQ(34.f, restored->GetMaximumDeltaTime());
+    EXPECT_FLOAT_EQ(17.f, restored->GetLastDeltaTime());
+    EXPECT_FLOAT_EQ(28.f, restored->GetAbsoluteTime());
+}
+
+TEST_F(CKRuntimeFixture, SnapshotRefusesUnownedNativePointerAndKeepsPreviousBytes) {
+    SnapshotWorld source;
+    XArray<CKBYTE> data;
+    ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Capture(source.ctx, 123, data));
+    XArray<CKBYTE> previous(data);
+    auto *parameter = source.ctx->CreateCKParameterLocal("Native", CKPGUID_POINTER);
+    ASSERT_NE(nullptr, parameter);
+    void *livePointer = source.owner;
+    parameter->SetValue(&livePointer);
+    EXPECT_EQ(CK_SNAPSHOT_UNSUPPORTED, CKRuntimeSnapshot::Capture(source.ctx, 123, data));
+    ASSERT_EQ(previous.Size(), data.Size());
+    EXPECT_EQ(0, memcmp(previous.Begin(), data.Begin(), data.Size()));
+}
+
+TEST_F(CKRuntimeFixture, SnapshotRejectsPartialFramesAndMismatchesBeforeMutation) {
+    SnapshotWorld a;
+    XArray<CKBYTE> data;
+    a.ctx->GetTimeManager()->SetTimeScaleFactor(.5f);
+    ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Capture(a.ctx, 33, data));
+    const int size = data.Size();
+    XObjectPointerArray objects;
+    a.ctx->GetDebugContext()->Init(objects, 16);
+    EXPECT_EQ(CK_SNAPSHOT_BUSY, CKRuntimeSnapshot::Capture(a.ctx, 33, data));
+    EXPECT_EQ(size, data.Size());
+    a.ctx->GetDebugContext()->Clear();
+    SnapshotWorld b;
+    EXPECT_EQ(CK_SNAPSHOT_TOPOLOGY, CKRuntimeSnapshot::Restore(b.ctx, 34, data.Begin(), size));
+    EXPECT_EQ(CK_SNAPSHOT_INVALID, CKRuntimeSnapshot::Restore(b.ctx, 33, data.Begin(), size - 1));
+    data[size / 2] ^= 1;
+    EXPECT_EQ(CK_SNAPSHOT_INVALID, CKRuntimeSnapshot::Restore(b.ctx, 33, data.Begin(), size));
+    data[size / 2] ^= 1;
+    b.owner->SetName("Different");
+    EXPECT_EQ(CK_SNAPSHOT_TOPOLOGY, CKRuntimeSnapshot::Restore(b.ctx, 33, data.Begin(), size));
+    EXPECT_FLOAT_EQ(1.f, b.ctx->GetTimeManager()->GetTimeScaleFactor());
+}
+
+#endif
+
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

@@ -147,6 +147,7 @@ public:
     }
 
 protected:
+    friend class CKSnapshotCodec;
     short int m_ActivationDelay;
     short int m_InitialActivationDelay;
     CKDWORD m_OldFlags;

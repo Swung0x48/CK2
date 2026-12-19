@@ -357,6 +357,7 @@ public:
     CKTimeManager(CKContext *Context);
 
 protected:
+    friend class CKSnapshotCodec;
     CKDWORD m_MainTickCount;
     float m_LastTime, m_CurrentTime;
     float m_PlayTime, m_DeltaTime;

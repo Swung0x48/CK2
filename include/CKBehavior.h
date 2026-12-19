@@ -422,6 +422,7 @@ public:
     void SetPrototypeGuid(CKGUID ckguid);
 
 protected:
+    friend class CKSnapshotCodec;
     CK_ID m_Owner;
     CK_ID m_BehParent;
     XSObjectPointerArray m_InputArray;

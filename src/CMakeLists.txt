@@ -190,10 +190,17 @@ set(CK2_SOURCES
 )
 
 list(PREPEND CK2_SOURCES CK2Module.cpp)
+if (CK2_ENABLE_RUNTIME_SNAPSHOT)
+    list(APPEND CK2_SOURCES CKRuntimeSnapshot.cpp)
+    list(APPEND CK2_PUBLIC_HEADERS ${CK2_INCLUDE_DIR}/CKRuntimeSnapshot.h)
+endif ()
 
 # Function to configure common target settings
 function(ck2_configure_target TARGET_NAME)
     target_compile_features(${TARGET_NAME} PRIVATE cxx_std_11)
+    if (CK2_ENABLE_RUNTIME_SNAPSHOT)
+        target_compile_definitions(${TARGET_NAME} PUBLIC CK2_ENABLE_RUNTIME_SNAPSHOT=1)
+    endif ()
 
     # SDK interface views and RCK implementations use parallel class hierarchies.
     # GCC must retain virtual dispatch through those ABI-compatible views,
@@ -339,5 +346,9 @@ if (CK2_INSTALL)
             DESTINATION include
             COMPONENT Development
             FILES_MATCHING PATTERN "*.h"
+            PATTERN "CKRuntimeSnapshot.h" EXCLUDE
     )
+    if (CK2_ENABLE_RUNTIME_SNAPSHOT)
+        install(FILES ${CK2_INCLUDE_DIR}/CKRuntimeSnapshot.h DESTINATION include COMPONENT Development)
+    endif ()
 endif ()

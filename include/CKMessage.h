@@ -159,6 +159,7 @@ public:
     int Release();
 
 protected:
+    friend class CKSnapshotCodec;
     int m_RefCount;
     CKMessageType m_MessageType;
     XObjectArray *m_Parameters;
