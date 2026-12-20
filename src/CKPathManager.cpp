@@ -405,6 +405,12 @@ CKBOOL CKPathManager::ResolveSavePath(const char *name, XString &path) {
             !realpath(source.CStr(), canonical) || !IsBelow(XString(canonical), m_ContentRoot) ||
             !VxFileExists(canonical)) return FALSE;
         relative = canonical;
+    } else if (!PathIsAbsolute(relative) && m_WorkingDirectory != m_ContentRoot) {
+        // A database opened after SetCurrentDirectory must keep that directory
+        // when mapping its relative name into the writable tree.
+        XString local;
+        if (!VxMakePath(local, m_WorkingDirectory.CStr(), relative.CStr())) return FALSE;
+        relative = local;
     }
     if (PathIsAbsolute(relative) && realpath(relative.CStr(), canonical)) relative = canonical;
     if (IsBelow(relative, m_ContentRoot)) {
@@ -455,11 +461,18 @@ CKERROR CKPathManager::ResolveFileName(XString &file, int catIdx, int startIdx) 
             CKPathSplitter split(filesystemFile.Str());
             filesystemFile = split.GetName();
             filesystemFile += split.GetExtension();
-        } else if (startIdx == -1 &&
-                   ResolveNativePathCandidate(path, m_WorkingDirectory.Str(), filesystemFile.Str(), FALSE) &&
-                   allowed(path)) {
-            file = path;
-            return CK_OK;
+        }
+        if (startIdx == -1) {
+            CKPathSplitter cmo(m_Context->GetLastCmoLoaded());
+            CKPathMaker directory(cmo.GetDrive(), cmo.GetDir(), nullptr, nullptr);
+            const char *locations[] = {m_WorkingDirectory.CStr(), directory.GetFileName(),
+                                       m_TemporaryFolderExist ? m_TemporaryFolder.CStr() : nullptr};
+            for (const char *location : locations) {
+                if (ResolveNativePathCandidate(path, location, filesystemFile.Str(), FALSE) && allowed(path)) {
+                    file = path;
+                    return CK_OK;
+                }
+            }
         }
         if (catIdx < 0 || catIdx >= m_Categories.Size()) return CKERR_INVALIDPARAMETER;
         auto &entries = m_Categories[catIdx].m_Entries;
