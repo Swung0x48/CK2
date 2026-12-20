@@ -89,6 +89,7 @@ public:
     CKBOOL IsPlaying();
     CKBOOL IsReseted();
     // Runtime mode
+    void PreProcessFrame();
     CKERROR Process();
 
     CKERROR ClearAll();
@@ -356,9 +357,6 @@ public:
     XObjectArray m_CopyObjects;
     XObjectPointerArray m_ObjectsUnused;
     CKDWORD m_RandomState;
-
-private:
-    void PreProcessFrame();
 };
 
 #endif // CKCONTEXT_H
