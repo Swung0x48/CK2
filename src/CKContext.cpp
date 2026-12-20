@@ -331,9 +331,9 @@ CKBOOL CKContext::IsReseted() {
     return m_Reseted;
 }
 
-static void PreProcessFrame(CKContext *context) {
-    context->ExecuteManagersPreProcess();
-    CKLevel *level = context->GetCurrentLevel();
+void CKContext::PreProcessFrame() {
+    ExecuteManagersPreProcess();
+    CKLevel *level = GetCurrentLevel();
     if (level) level->PreProcess();
 }
 
@@ -341,7 +341,7 @@ CKERROR CKContext::Process() {
     if (m_Playing) {
         VxTimeProfiler profiler;
 
-        PreProcessFrame(this);
+        PreProcessFrame();
         m_BehaviorManager->Execute(m_TimeManager->GetLastDeltaTime());
 
         ExecuteManagersPostProcess();
@@ -1461,13 +1461,13 @@ CKERROR CKContext::ProcessDebugStart(float delta_time) {
     if (!m_Playing)
         return CKERR_PAUSED;
 
-    PreProcessFrame(this);
+    PreProcessFrame();
     return m_BehaviorManager->ExecuteDebugStart(delta_time);
 }
 
 CKERROR CKContext::ProcessDebugStartRealtime() {
     if (!m_Playing) return CKERR_PAUSED;
-    PreProcessFrame(this);
+    PreProcessFrame();
     return m_BehaviorManager->ExecuteDebugStart(m_TimeManager->GetLastDeltaTime());
 }
 
