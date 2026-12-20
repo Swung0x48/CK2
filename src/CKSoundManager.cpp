@@ -117,7 +117,8 @@ CKSoundManager::~CKSoundManager() {
 void CKSoundManager::RegisterAttribute() {}
 
 CKERROR CKSoundManager::SequenceDeleted(CK_ID *objids, int count) {
-    return PostClearAll();
+    // Validate the listener without dispatching a full mixer reset to the backend.
+    return CKSoundManager::PostClearAll();
 }
 
 CKERROR CKSoundManager::PostClearAll() {
