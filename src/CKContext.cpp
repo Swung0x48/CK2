@@ -331,17 +331,17 @@ CKBOOL CKContext::IsReseted() {
     return m_Reseted;
 }
 
+static void PreProcessFrame(CKContext *context) {
+    context->ExecuteManagersPreProcess();
+    CKLevel *level = context->GetCurrentLevel();
+    if (level) level->PreProcess();
+}
+
 CKERROR CKContext::Process() {
     if (m_Playing) {
         VxTimeProfiler profiler;
 
-        ExecuteManagersPreProcess();
-
-        CKLevel *currentLevel = GetCurrentLevel();
-        if (currentLevel) {
-            currentLevel->PreProcess();
-        }
-
+        PreProcessFrame(this);
         m_BehaviorManager->Execute(m_TimeManager->GetLastDeltaTime());
 
         ExecuteManagersPostProcess();
@@ -1461,18 +1461,24 @@ CKERROR CKContext::ProcessDebugStart(float delta_time) {
     if (!m_Playing)
         return CKERR_PAUSED;
 
-    ExecuteManagersPreProcess();
-    CKLevel *level = GetCurrentLevel();
-    if (level)
-        level->PreProcess();
+    PreProcessFrame(this);
     return m_BehaviorManager->ExecuteDebugStart(delta_time);
 }
 
+CKERROR CKContext::ProcessDebugStartRealtime() {
+    if (!m_Playing) return CKERR_PAUSED;
+    PreProcessFrame(this);
+    return m_BehaviorManager->ExecuteDebugStart(m_TimeManager->GetLastDeltaTime());
+}
+
 CKBOOL CKContext::ProcessDebugStep() {
-    if (m_Playing)
-        return m_DebugContext->DebugStep();
-    else
-        return FALSE;
+    if (!m_Playing) return FALSE;
+    // Defer script deletions until PostProcess, without affecting edits between steps.
+    CKDWORD previous = m_DeferDestroyObjects;
+    m_DeferDestroyObjects = TRUE;
+    CKBOOL more = m_DebugContext->DebugStep();
+    m_DeferDestroyObjects = previous;
+    return more;
 }
 
 CKERROR CKContext::ProcessDebugEnd() {

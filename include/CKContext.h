@@ -260,6 +260,7 @@ public:
     //------- Runtime Debug Mode
 
     CKERROR ProcessDebugStart(float delta_time = 20.0f);
+    CKERROR ProcessDebugStartRealtime();
     CKBOOL ProcessDebugStep();
     CKERROR ProcessDebugEnd();
     CKDebugContext *GetDebugContext();

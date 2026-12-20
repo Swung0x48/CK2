@@ -503,6 +503,46 @@ TEST_F(CKRuntimeFixture, DebuggerAppliesNextFrameActivationAtTheSameBoundaryAsEx
     context_->DestroyObject(owner);
 }
 
+static CK_ID gDebugVictim = 0;
+
+static int DestroyDuringDebugFrame(const CKBehaviorContext &context) {
+    auto *ctx = context.Behavior->GetCKContext();
+    EXPECT_FLOAT_EQ(17.f, context.DeltaTime);
+    EXPECT_EQ(CK_OK, ctx->DestroyObject(gDebugVictim));
+    EXPECT_NE(nullptr, ctx->GetObject(gDebugVictim));
+    return CKBR_OK;
+}
+
+TEST_F(CKRuntimeFixture, LiveDebugFrameUsesScaledTimeAndDefersDeletionUntilPostProcess) {
+    CKContext *ctx = nullptr;
+    ASSERT_EQ(CK_OK, CKCreateContext(&ctx, nullptr, 0, 0));
+    ctx->SetCurrentLevel(static_cast<CKLevel *>(ctx->CreateObject(CKCID_LEVEL)));
+    ASSERT_EQ(CK_OK, ctx->Play());
+    auto *clock = ctx->GetTimeManager();
+    clock->SetMinimumDeltaTime(34);
+    clock->SetMaximumDeltaTime(34);
+    clock->SetTimeScaleFactor(.5f);
+    auto *owner = static_cast<CKBeObject *>(ctx->CreateObject(CKCID_BEOBJECT));
+    auto *script = CreateFunctionBehavior(ctx, "Destroy", DestroyDuringDebugFrame);
+    script->SetCompatibleClassID(CKCID_BEOBJECT);
+    ASSERT_EQ(CK_OK, owner->AddScript(script));
+    ASSERT_EQ(CK_OK, ctx->GetBehaviorManager()->AddObject(owner));
+    script->Activate(TRUE, FALSE);
+    gDebugVictim = ctx->CreateObject(CKCID_BEOBJECT)->GetID();
+    ASSERT_EQ(CK_OK, ctx->ProcessDebugStartRealtime());
+    while (ctx->ProcessDebugStep()) {}
+    EXPECT_NE(nullptr, ctx->GetObject(gDebugVictim));
+    ASSERT_EQ(CK_OK, ctx->ProcessDebugEnd());
+    EXPECT_EQ(nullptr, ctx->GetObject(gDebugVictim));
+    ASSERT_EQ(CK_OK, ctx->ProcessDebugStart(12.f));
+    EXPECT_FLOAT_EQ(12.f, ctx->GetDebugContext()->delta);
+    ASSERT_EQ(CK_OK, ctx->ProcessDebugEnd());
+    ASSERT_EQ(CK_OK, ctx->ProcessDebugStart());
+    EXPECT_FLOAT_EQ(20.f, ctx->GetDebugContext()->delta);
+    ASSERT_EQ(CK_OK, ctx->ProcessDebugEnd());
+    CKCloseContext(ctx);
+}
+
 #ifdef CK2_ENABLE_RUNTIME_SNAPSHOT
 #include "CKRuntimeSnapshot.h"
 
