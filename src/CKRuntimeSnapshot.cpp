@@ -6,7 +6,7 @@
 namespace {
 constexpr int MaxBytes = 32 * 1024 * 1024;
 constexpr int MaxEntries = 262144;
-constexpr CKDWORD Format = 0x31534b43; // CKS1, little endian
+constexpr CKDWORD Format = 0x32534b43; // CKS2, little endian
 
 bool Ready(CKContext *ctx) {
     return ctx && !ctx->m_Init && !ctx->m_InLoad && !ctx->m_InClearAll && !ctx->m_Saving &&
@@ -162,6 +162,19 @@ class CKSnapshotCodec {
 
     void Object(CKObject *object) {
         CK_CLASSID type = object->GetClassID();
+        if (type == CKCID_SCENE) {
+            auto *scene = static_cast<CKScene *>(object);
+            Expect(scene->GetObjectCount());
+            for (auto it = scene->GetObjectIterator(); Good() && !it.End(); it++) {
+                auto *member = Ref(out ? ctx->GetObject(it.GetObjectID()) : nullptr, CKCID_SCENEOBJECT);
+                auto *desc = scene->GetSceneObjectDesc(static_cast<CKSceneObject *>(member));
+                if (!desc) return Fail(CK_SNAPSHOT_TOPOLOGY);
+                CKDWORD active = Value(desc->IsActive());
+                if (active & ~CK_SCENEOBJECT_ACTIVE) return Fail(CK_SNAPSHOT_INVALID);
+                // Schedule() restores the queues. Activate() would enqueue callbacks twice.
+                if (apply) desc->m_Flags = (desc->m_Flags & ~CK_SCENEOBJECT_ACTIVE) | active;
+            }
+        }
         if (type == CKCID_BEHAVIOR) {
             auto *b = static_cast<CKBehavior *>(object);
             Expect(Index(b->GetOwner()));

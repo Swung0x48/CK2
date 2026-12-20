@@ -616,6 +616,34 @@ TEST_F(CKRuntimeFixture, SnapshotResumesDelayedLinkInFreshContextExactlyOnce) {
     EXPECT_EQ(2, gDestinationExecCount);
 }
 
+TEST_F(CKRuntimeFixture, SnapshotRestoresSceneActivationBeforeReschedulingOwner) {
+    SnapshotWorld live, fresh;
+    SnapshotWorld *worlds[] = {&live, &fresh};
+    for (auto *world : worlds) {
+        auto *level = static_cast<CKLevel *>(world->ctx->CreateObject(CKCID_LEVEL, "Level"));
+        world->ctx->SetCurrentLevel(level);
+        world->root->SetCompatibleClassID(CKCID_BEOBJECT);
+        ASSERT_EQ(CK_OK, world->owner->AddScript(world->root));
+        level->GetLevelScene()->AddObjectToScene(world->owner);
+        ASSERT_EQ(CK_OK, level->LaunchScene(nullptr));
+        world->ctx->GetCurrentScene()->Activate(world->owner, FALSE);
+        world->ctx->GetBehaviorManager()->ManageObjectsActivity();
+    }
+    live.ctx->GetCurrentScene()->DeActivate(live.owner);
+    live.ctx->GetBehaviorManager()->ManageObjectsActivity();
+    auto *scene = fresh.ctx->GetCurrentScene();
+    ASSERT_TRUE(scene->IsObjectActive(fresh.owner));
+    XArray<CKBYTE> data;
+    ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Capture(live.ctx, 51, data));
+    ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Restore(fresh.ctx, 51, data.Begin(), data.Size()));
+    EXPECT_FALSE(scene->IsObjectActive(fresh.owner));
+    auto *manager = fresh.ctx->GetBehaviorManager();
+    int before = manager->GetObjectsCount();
+    scene->Activate(fresh.owner, FALSE);
+    manager->ManageObjectsActivity();
+    EXPECT_EQ(before + 1, manager->GetObjectsCount());
+}
+
 TEST_F(CKRuntimeFixture, SnapshotRestoresTimeScaleAndDeltaLimits) {
     SnapshotWorld source;
     auto *clock = source.ctx->GetTimeManager();
