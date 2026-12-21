@@ -40,6 +40,20 @@ protected:
     }
 };
 
+TEST_F(CKBehaviorAccessTest, EqualPriorityChildrenFollowWin32ShortSortOrder) {
+    CKBehavior *graph = Graph();
+    CKBehavior *a = Node();
+    CKBehavior *b = Node();
+    CKBehavior *c = Node();
+    ASSERT_EQ(CK_OK, graph->AddSubBehavior(a));
+    ASSERT_EQ(CK_OK, graph->AddSubBehavior(b));
+    EXPECT_EQ(b, graph->GetSubBehavior(0));
+    ASSERT_EQ(CK_OK, graph->AddSubBehavior(c));
+    EXPECT_EQ(a, graph->GetSubBehavior(0));
+    EXPECT_EQ(c, graph->GetSubBehavior(1));
+    EXPECT_EQ(b, graph->GetSubBehavior(2));
+}
+
 TEST_F(CKBehaviorAccessTest, ChildMovesPreservePriorityOwnershipAndExecutionOrder) {
     CKBehavior *graph = Graph();
     for (int i = 0; i < 4; ++i) ASSERT_EQ(CK_OK, graph->AddSubBehavior(Node(i == 0 ? 10 : 0)));

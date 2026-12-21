@@ -1214,7 +1214,7 @@ CKERROR CKBehavior::AddSubBehavior(CKBehavior *cbk) {
     cbk->m_Flags &= ~CKBEHAVIOR_TOPMOST;
 
     m_GraphData->m_SubBehaviors.AddIfNotHere(cbk);
-    m_GraphData->m_SubBehaviors.Sort(BehaviorPrioritySort);
+    SortSubs();
 
     if (!cbk->m_InputTargetParam && CKIsChildClassOf(cbk->GetCompatibleClassID(), m_CompatibleClassID)) {
         SetCompatibleClassID(cbk->GetCompatibleClassID());
@@ -2386,8 +2386,26 @@ void CKBehavior::SetParent(CKBehavior *parent) {
 }
 
 void CKBehavior::SortSubs() {
-    if (m_GraphData)
-        m_GraphData->m_SubBehaviors.Sort(BehaviorPrioritySort);
+    if (!m_GraphData)
+        return;
+
+    XObjectPointerArray &subs = m_GraphData->m_SubBehaviors;
+    if (subs.Size() > 8) {
+        subs.Sort(BehaviorPrioritySort);
+        return;
+    }
+
+    // Win32 qsort uses selection sort for up to eight entries. Its choice
+    // of the first minimum determines execution order for tied priorities.
+    for (int end = subs.Size() - 1; end > 0; --end) {
+        int last = 0;
+        for (int i = 1; i <= end; ++i) {
+            if (BehaviorPrioritySort(subs[i], subs[last]) > 0)
+                last = i;
+        }
+        if (last != end)
+            subs.Swap(last, end);
+    }
 }
 
 void CKBehavior::ResetExecutionTime() {
