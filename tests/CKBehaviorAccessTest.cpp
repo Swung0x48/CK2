@@ -40,6 +40,17 @@ protected:
     }
 };
 
+TEST_F(CKBehaviorAccessTest, EqualPriorityOwnersFollowWin32ShortSortOrder) {
+    auto *manager = Context->GetBehaviorManager();
+    auto *first = static_cast<CKBeObject *>(Context->CreateObject(CKCID_BEOBJECT));
+    auto *second = static_cast<CKBeObject *>(Context->CreateObject(CKCID_BEOBJECT));
+    ASSERT_EQ(0, manager->GetObjectsCount());
+    ASSERT_EQ(CK_OK, manager->AddObject(first));
+    ASSERT_EQ(CK_OK, manager->AddObject(second));
+    EXPECT_EQ(second, manager->GetObject(0));
+    EXPECT_EQ(first, manager->GetObject(1));
+}
+
 TEST_F(CKBehaviorAccessTest, EqualPriorityChildrenFollowWin32ShortSortOrder) {
     CKBehavior *graph = Graph();
     CKBehavior *a = Node();

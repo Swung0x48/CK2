@@ -1,6 +1,7 @@
 #include "CKBehaviorManager.h"
 
 #include "CKBehavior.h"
+#include "CKSortPointers.h"
 #include "CKDebugContext.h"
 #include "CKStateChunk.h"
 #include "CKCharacter.h"
@@ -131,7 +132,7 @@ CKERROR CKBehaviorManager::AddObject(CKBeObject *beo) {
 }
 
 void CKBehaviorManager::SortObjects() {
-    m_BeObjects.Sort(CKBeObject::BeObjectPrioritySort);
+    CKSortPointers(m_BeObjects.Begin(), m_BeObjects.Size(), CKBeObject::BeObjectPrioritySort);
 }
 
 int CKBehaviorManager::RemoveAllObjects() {

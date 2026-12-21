@@ -59,7 +59,6 @@ TEST_F(CKRuntimeFixture, SetElementValueFromParameterClearsUpperBitsForObjectCol
     EXPECT_TRUE(array->IsObjectUsed(target, CKCID_OBJECT));
 }
 
-#if defined(_MSC_VER) || defined(__ANDROID__)
 TEST_F(CKRuntimeFixture, SortKeepsWin32RowOrderForRepeatedKeys) {
     CKDataArray *array = static_cast<CKDataArray *>(
         context_->CreateObject(CKCID_DATAARRAY, "SortOrder", CK_OBJECTCREATION_DYNAMIC));
@@ -79,7 +78,6 @@ TEST_F(CKRuntimeFixture, SortKeepsWin32RowOrderForRepeatedKeys) {
     for (int i = 0; i < count; ++i)
         EXPECT_EQ(static_cast<CKUINTPTR>(expected[i]), *array->GetElement(i, 1));
 }
-#endif
 
 TEST_F(CKRuntimeFixture, UniqueRemovesDuplicatesOnly) {
     CKDataArray *array = static_cast<CKDataArray *>(

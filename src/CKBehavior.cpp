@@ -5,6 +5,7 @@
 #include "CKBehaviorPrototype.h"
 #include "CKBeObject.h"
 #include "CKScene.h"
+#include "CKSortPointers.h"
 #include "CKFile.h"
 #include "CKParameter.h"
 #include "CKParameterIn.h"
@@ -2390,22 +2391,7 @@ void CKBehavior::SortSubs() {
         return;
 
     XObjectPointerArray &subs = m_GraphData->m_SubBehaviors;
-    if (subs.Size() > 8) {
-        subs.Sort(BehaviorPrioritySort);
-        return;
-    }
-
-    // Win32 qsort uses selection sort for up to eight entries. Its choice
-    // of the first minimum determines execution order for tied priorities.
-    for (int end = subs.Size() - 1; end > 0; --end) {
-        int last = 0;
-        for (int i = 1; i <= end; ++i) {
-            if (BehaviorPrioritySort(subs[i], subs[last]) > 0)
-                last = i;
-        }
-        if (last != end)
-            subs.Swap(last, end);
-    }
+    CKSortPointers(subs.Begin(), subs.Size(), BehaviorPrioritySort);
 }
 
 void CKBehavior::ResetExecutionTime() {

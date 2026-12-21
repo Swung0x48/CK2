@@ -2,6 +2,7 @@
 
 #include "CKFile.h"
 #include "CKGroup.h"
+#include "CKSortPointers.h"
 #include "CKParameter.h"
 #include "CKParameterOut.h"
 #include "CKParameterManager.h"
@@ -1544,46 +1545,6 @@ void CKDataArray::ColumnsOperate(int c1, CK_BINARYOPERATOR op, int c2, int cr) {
     }
 }
 
-#if defined(__ANDROID__)
-// Scripts iterate sorted rows to create objects. Match the Win32 CRT's
-// median-of-three partition and short sort, including the order of ties.
-static void SortRows(CKDataRow **rows, int count) {
-    const ArraySortFunction compare = CKDataArray::g_SortFunction;
-    while (count > 8) {
-        const int middle = count / 2;
-        if (compare(rows[0], rows[middle]) > 0) XSwap(rows[0], rows[middle]);
-        if (compare(rows[0], rows[count - 1]) > 0) XSwap(rows[0], rows[count - 1]);
-        if (compare(rows[middle], rows[count - 1]) > 0) XSwap(rows[middle], rows[count - 1]);
-        CKDataRow *pivot = rows[middle];
-        int left = 1, right = count - 2;
-        for (;;) {
-            while (left < count && compare(rows[left], pivot) <= 0) ++left;
-            while (right > 0 && compare(rows[right], pivot) > 0) --right;
-            if (left >= right) break;
-            XSwap(rows[left++], rows[right--]);
-        }
-        // Skip the equal tail and recurse only on the smaller partition.
-        int lower = left;
-        while (lower && compare(rows[lower - 1], pivot) == 0) --lower;
-        if (lower < count - left) {
-            SortRows(rows, lower);
-            rows += left;
-            count -= left;
-        } else {
-            SortRows(rows + left, count - left);
-            count = lower;
-        }
-    }
-    // Moving the first maximum to the end also permutes equal rows.
-    while (count > 1) {
-        int last = 0;
-        for (int i = 1; i < count; ++i)
-            if (compare(rows[i], rows[last]) > 0) last = i;
-        XSwap(rows[last], rows[--count]);
-    }
-}
-#endif
-
 void CKDataArray::Sort(int c, CKBOOL ascending) {
     if (c < 0 || c >= m_FormatArray.Size())
         return;
@@ -1596,11 +1557,7 @@ void CKDataArray::Sort(int c, CKBOOL ascending) {
     g_Order = ascending;
     g_SortFunction = m_FormatArray[c]->m_SortFunction;
 
-#if defined(__ANDROID__)
-    SortRows(m_DataMatrix.Begin(), m_DataMatrix.Size());
-#else
-    m_DataMatrix.Sort(DataRowCompare);
-#endif
+    CKSortPointers(m_DataMatrix.Begin(), m_DataMatrix.Size(), DataRowCompare);
 
     m_Order = ascending;
     m_ColumnIndex = c;
