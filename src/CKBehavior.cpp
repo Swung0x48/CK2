@@ -1306,7 +1306,7 @@ CKERROR CKBehavior::MoveSubBehavior(int src, int dst) {
 CKERROR CKBehavior::AddSubBehaviorLink(CKBehaviorLink *cbkl) {
     if (!m_GraphData || !cbkl)
         return CKERR_INVALIDPARAMETER;
-    cbkl->SetOldFlags(cbkl->GetOldFlags() & ~CKBL_OLD_IN_DELAYED_LIST);
+    cbkl->SetOldFlags(cbkl->GetOldFlags() & ~(CKBL_OLD_IN_DELAYED_LIST | CKBL_OLD_REMOVED_WHILE_DELAYED));
     m_GraphData->m_SubBehaviorLinks.AddIfNotHere(cbkl);
     return CK_OK;
 }
@@ -1317,7 +1317,8 @@ CKBehaviorLink *CKBehavior::RemoveSubBehaviorLink(CKBehaviorLink *cbkl) {
     if (!m_GraphData->m_SubBehaviorLinks.Remove(cbkl))
         return nullptr;
     m_GraphData->m_Links.Remove(cbkl);
-    cbkl->SetOldFlags(cbkl->GetOldFlags() & ~CKBL_OLD_IN_DELAYED_LIST);
+    if (cbkl->HasOldFlag(CKBL_OLD_IN_DELAYED_LIST))
+        cbkl->SetOldFlag(CKBL_OLD_REMOVED_WHILE_DELAYED);
     return cbkl;
 }
 
@@ -1332,7 +1333,8 @@ CKBehaviorLink *CKBehavior::RemoveSubBehaviorLink(int pos) {
     CKBehaviorLink *plink = (CKBehaviorLink *) subBehaviorLinks[pos];
     subBehaviorLinks.RemoveAt(pos);
     m_GraphData->m_Links.Remove(plink);
-    plink->SetOldFlags(plink->GetOldFlags() & ~CKBL_OLD_IN_DELAYED_LIST);
+    if (plink->HasOldFlag(CKBL_OLD_IN_DELAYED_LIST))
+        plink->SetOldFlag(CKBL_OLD_REMOVED_WHILE_DELAYED);
     return plink;
 }
 

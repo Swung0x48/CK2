@@ -7,7 +7,7 @@
 CK_CLASSID CKBehaviorLink::m_ClassID = CKCID_BEHAVIORLINK;
 
 CKBOOL CKBehaviorLink::IsActivationPending() {
-    return (m_OldFlags & CKBL_OLD_IN_DELAYED_LIST) != 0;
+    return (m_OldFlags & (CKBL_OLD_IN_DELAYED_LIST | CKBL_OLD_REMOVED_WHILE_DELAYED)) == CKBL_OLD_IN_DELAYED_LIST;
 }
 
 CKERROR CKBehaviorLink::SetInBehaviorIO(CKBehaviorIO *ckbioin) {
@@ -162,7 +162,7 @@ CKERROR CKBehaviorLink::Copy(CKObject &o, CKDependenciesContext &context) {
         return err;
 
     CKBehaviorLink *link = (CKBehaviorLink *)&o;
-    m_OldFlags = link->m_OldFlags & ~CKBL_OLD_IN_DELAYED_LIST;
+    m_OldFlags = link->m_OldFlags & ~(CKBL_OLD_IN_DELAYED_LIST | CKBL_OLD_REMOVED_WHILE_DELAYED);
     m_ActivationDelay = link->m_ActivationDelay;
     m_InitialActivationDelay = link->m_InitialActivationDelay;
     m_InIO = link->m_InIO;

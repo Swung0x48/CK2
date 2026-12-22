@@ -147,6 +147,54 @@ TEST_F(CKRuntimeFixture, DelayedLinkDoesNotDoubleTriggerWhilePending) {
     EXPECT_GE(gSourceExecCount, 2);
 }
 
+TEST_F(CKRuntimeFixture, PendingLinkRemovedFromGraphIsNotQueuedUntilAddedAgain) {
+    gSourceExecCount = 0;
+    gDestinationExecCount = 0;
+
+    CKBehavior *parent = static_cast<CKBehavior *>(context_->CreateObject(CKCID_BEHAVIOR, "parentRemoved", CK_OBJECTCREATION_DYNAMIC));
+    ASSERT_NE(nullptr, parent);
+    parent->UseGraph();
+
+    CKBehavior *source = CreateFunctionBehavior(context_, "sourceRemoved", ActivateOutputAndRetry);
+    CKBehavior *destination = CreateFunctionBehavior(context_, "destinationRemoved", CountDestinationExec);
+    ASSERT_NE(nullptr, source);
+    ASSERT_NE(nullptr, destination);
+
+    CKBehaviorIO *sourceOut = source->CreateOutput("sourceOutRemoved");
+    CKBehaviorIO *destinationIn = destination->CreateInput("destinationInRemoved");
+    ASSERT_NE(nullptr, sourceOut);
+    ASSERT_NE(nullptr, destinationIn);
+
+    CKBehaviorLink *link = CreateLink(context_, sourceOut, destinationIn, 2);
+    ASSERT_NE(nullptr, link);
+
+    ASSERT_EQ(CK_OK, parent->AddSubBehavior(source));
+    ASSERT_EQ(CK_OK, parent->AddSubBehavior(destination));
+    ASSERT_EQ(CK_OK, parent->AddSubBehaviorLink(link));
+
+    source->Activate(TRUE, FALSE);
+    parent->Activate(TRUE, FALSE);
+    parent->Execute(0.016f);
+    ASSERT_TRUE(link->IsActivationPending());
+
+    // The source keeps triggering the removed link. CK2.dll does not queue it
+    // again until it is back in a graph, as observed with the same graph.
+    ASSERT_EQ(link, parent->RemoveSubBehaviorLink(link));
+    for (int frame = 0; frame < 4; ++frame) {
+        parent->Execute(0.016f);
+        EXPECT_EQ(0, gDestinationExecCount) << "frame=" << frame;
+        EXPECT_FALSE(link->IsActivationPending()) << "frame=" << frame;
+    }
+    EXPECT_EQ(5, gSourceExecCount);
+
+    // The remaining delay of one frame was kept.
+    ASSERT_EQ(CK_OK, parent->AddSubBehaviorLink(link));
+    parent->Execute(0.016f);
+    EXPECT_EQ(0, gDestinationExecCount);
+    parent->Execute(0.016f);
+    EXPECT_EQ(1, gDestinationExecCount);
+}
+
 TEST_F(CKRuntimeFixture, FunctionBehaviorRetriesThenDeactivates) {
     gSourceExecCount = 0;
 

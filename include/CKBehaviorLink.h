@@ -12,6 +12,10 @@ enum CK_BEHAVIORLINK_OLD_FLAGS : CKDWORD {
     // Link has been triggered/parsed this frame by activation propagation.
     // (The engine toggles this bit while scanning sub-behavior links.)
     CKBL_OLD_TRIGGERED_THIS_FRAME = 0x00000002,
+
+    // Link was taken out of its graph while queued. CKBL_OLD_IN_DELAYED_LIST stays set until the link
+    // is added again, so that the link is not queued meanwhile, but no activation is pending.
+    CKBL_OLD_REMOVED_WHILE_DELAYED = 0x00000004,
 };
 
 /***********************************************************************
