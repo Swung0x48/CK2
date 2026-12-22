@@ -366,6 +366,51 @@ TEST_F(CKRuntimeFixture, PreDeleteRemovesLinkFromOwningGraph) {
     EXPECT_EQ(0, parent->GetSubBehaviorLinkCount());
 }
 
+TEST_F(CKRuntimeFixture, PreDeleteRemovesPendingLinkBetweenBlocksFromGraph) {
+    gDestinationCount = 0;
+
+    CKBehavior *parent = static_cast<CKBehavior *>(
+        context_->CreateObject(CKCID_BEHAVIOR, "pendingParent", CK_OBJECTCREATION_DYNAMIC));
+    ASSERT_NE(nullptr, parent);
+    parent->UseGraph();
+
+    CKBehavior *source = CreateFunctionBehavior(context_, "pendingSource", SourceAActivateOutput);
+    CKBehavior *destination = CreateFunctionBehavior(context_, "pendingDestination", DestinationCounter);
+    ASSERT_NE(nullptr, source);
+    ASSERT_NE(nullptr, destination);
+    CKBehaviorIO *output = source->CreateOutput("pendingOut");
+    CKBehaviorIO *input = destination->CreateInput("pendingIn");
+    ASSERT_NE(nullptr, output);
+    ASSERT_NE(nullptr, input);
+    ASSERT_EQ(CK_OK, parent->AddSubBehavior(source));
+    ASSERT_EQ(CK_OK, parent->AddSubBehavior(destination));
+
+    CKBehaviorLink *link = static_cast<CKBehaviorLink *>(
+        context_->CreateObject(CKCID_BEHAVIORLINK, "pendingLink", CK_OBJECTCREATION_DYNAMIC));
+    ASSERT_NE(nullptr, link);
+    ASSERT_EQ(CK_OK, link->SetInBehaviorIO(output));
+    ASSERT_EQ(CK_OK, link->SetOutBehaviorIO(input));
+    link->SetInitialActivationDelay(2);
+    link->SetActivationDelay(2);
+    ASSERT_EQ(CK_OK, parent->AddSubBehaviorLink(link));
+
+    source->Activate(TRUE, FALSE);
+    parent->Activate(TRUE, FALSE);
+    parent->Execute(0.016f);
+    ASSERT_TRUE(link->IsActivationPending());
+
+    ASSERT_EQ(CK_OK, context_->DestroyObject(link));
+    ASSERT_EQ(0, parent->GetSubBehaviorLinkCount());
+    // Looks for the stored pointer in the graph's links and in its delayed queue;
+    // the deleted link is never dereferenced.
+    ASSERT_FALSE(parent->IsObjectUsed(link, CKCID_BEHAVIORLINK));
+
+    parent->Execute(0.016f);
+    parent->Execute(0.016f);
+    EXPECT_EQ(0, gDestinationCount);
+    EXPECT_FALSE(parent->IsActive());
+}
+
 TEST_F(CKRuntimeFixture, RebindingInputIoChangesPropagationSource) {
     gSourceACount = 0;
     gSourceBCount = 0;

@@ -114,10 +114,14 @@ void CKBehaviorLink::PreDelete() {
         if (!m_InIO->IsToBeDeleted()) {
             m_InIO->m_Links.RemoveObject(this);
         }
+        // A link starting at an input of a graph belongs to that graph,
+        // any other link to the parent of the behavior it starts from.
         CKBehavior *owner = m_InIO->GetOwner();
-        if (owner && !owner->IsToBeDeleted()) {
-            if (owner->m_GraphData) {
-                owner->m_GraphData->m_SubBehaviorLinks.Remove(this);
+        CKBehavior *graphs[2] = {owner, owner ? owner->GetParent() : nullptr};
+        for (int i = 0; i < 2; ++i) {
+            if (graphs[i] && !graphs[i]->IsToBeDeleted() && graphs[i]->m_GraphData) {
+                graphs[i]->m_GraphData->m_SubBehaviorLinks.Remove(this);
+                graphs[i]->m_GraphData->m_Links.Remove(this);
             }
         }
     }
