@@ -21,15 +21,13 @@ void CKBeObject::ExecuteBehaviors(float delta) {
 
     CKBOOL executed = FALSE;
 
-    if (m_ScriptArray) {
-        const int count = m_ScriptArray->Size();
-        for (int i = 0; i < count; ++i) {
-            CKBehavior *beh = (CKBehavior *) m_ScriptArray->GetObject(i);
-            if (beh && beh->IsActive()) {
-                executed = TRUE;
-                beh->Execute(delta);
-                m_LastExecutionTime += beh->GetLastExecutionTime();
-            }
+    // Re-query the list each time because a script may add/remove scripts while it executes.
+    for (int i = 0; i < GetScriptCount(); ++i) {
+        CKBehavior *beh = GetScript(i);
+        if (beh && beh->IsActive()) {
+            executed = TRUE;
+            beh->Execute(delta);
+            m_LastExecutionTime += beh->GetLastExecutionTime();
         }
     }
 

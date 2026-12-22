@@ -467,6 +467,135 @@ TEST_F(CKRuntimeFixture, BalancedActivityRequestsRegisterAnInactiveOwner) {
     context_->DestroyObject(owner);
 }
 
+// Scripts X, Y and Z, each with one block that executes in every frame.
+static CKBeObject *gScriptOwner = nullptr;
+static CKBehavior *gScripts[3] = {};
+static int gScriptExecCount[3] = {};
+
+static int ExecuteScriptBlock(const CKBehaviorContext &context) {
+    for (int i = 0; i < 3; ++i) {
+        if (context.Behavior->GetParent() == gScripts[i])
+            ++gScriptExecCount[i];
+    }
+    return CKBR_ACTIVATENEXTFRAME;
+}
+
+static int RemoveAndRestoreLaterScript(const CKBehaviorContext &context) {
+    ExecuteScriptBlock(context);
+    if (gScriptExecCount[0] == 2)
+        gScriptOwner->RemoveScript(gScripts[1]->GetID());
+    if (gScriptExecCount[0] == 3)
+        gScriptOwner->AddScript(gScripts[1]);
+    return CKBR_ACTIVATENEXTFRAME;
+}
+
+static int RemoveEveryScript(const CKBehaviorContext &context) {
+    ExecuteScriptBlock(context);
+    if (gScriptExecCount[0] == 2) {
+        gScriptOwner->RemoveScript(gScripts[1]->GetID());
+        gScriptOwner->RemoveScript(gScripts[0]->GetID());
+    }
+    return CKBR_ACTIVATENEXTFRAME;
+}
+
+// Plays in a context of its own: the shared one keeps the objects of the other tests.
+class CKScriptListTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        ASSERT_EQ(CK_OK, CKStartUp());
+        ASSERT_EQ(CK_OK, CKCreateContext(&context_, nullptr, 0, 0));
+        CKLevel *level = static_cast<CKLevel *>(context_->CreateObject(CKCID_LEVEL, "level"));
+        ASSERT_NE(nullptr, level);
+        context_->SetCurrentLevel(level);
+        for (int i = 0; i < 3; ++i)
+            gScriptExecCount[i] = 0;
+    }
+
+    void TearDown() override {
+        if (context_)
+            CKCloseContext(context_);
+        CKShutdown();
+    }
+
+    CKContext *context_ = nullptr;
+};
+
+static CKBeObject *CreateScriptOwner(CKContext *ctx, const char *name) {
+    CKBeObject *owner = static_cast<CKBeObject *>(ctx->CreateObject(CKCID_GROUP, const_cast<char *>(name)));
+    if (owner)
+        ctx->GetCurrentLevel()->AddObject(owner);
+    return owner;
+}
+
+// Play() resets the level, which deletes dynamic objects: CreateFunctionBehavior and CreateLink cannot be used here.
+static CKBehavior *CreateScript(CKContext *ctx, CKBeObject *owner, const char *name, int priority, CKBEHAVIORFCT fct) {
+    CKBehavior *script = static_cast<CKBehavior *>(ctx->CreateObject(CKCID_BEHAVIOR, const_cast<char *>(name)));
+    CKBehavior *block = static_cast<CKBehavior *>(ctx->CreateObject(CKCID_BEHAVIOR, "block"));
+    CKBehaviorLink *start = static_cast<CKBehaviorLink *>(ctx->CreateObject(CKCID_BEHAVIORLINK, "start"));
+    if (!script || !block || !start)
+        return nullptr;
+    script->SetType(CKBEHAVIORTYPE_SCRIPT);
+    script->UseGraph();
+    script->SetPriority(priority);
+    block->SetFunction(fct);
+    start->SetInBehaviorIO(script->CreateInput("in"));
+    start->SetOutBehaviorIO(block->CreateInput("in"));
+    start->SetInitialActivationDelay(0);
+    start->SetActivationDelay(0);
+    if (script->AddSubBehavior(block) != CK_OK || script->AddSubBehaviorLink(start) != CK_OK ||
+        owner->AddScript(script) != CK_OK)
+        return nullptr;
+    return script;
+}
+
+static void ExpectScriptExecCounts(int x, int y, int z) {
+    EXPECT_EQ(x, gScriptExecCount[0]);
+    EXPECT_EQ(y, gScriptExecCount[1]);
+    EXPECT_EQ(z, gScriptExecCount[2]);
+}
+
+// The expected counts of the next two tests were observed by running the same scripts in CK2.dll.
+TEST_F(CKScriptListTest, ScriptRestoredWhileOwnerExecutesDoesNotHideTheLastScript) {
+    gScriptOwner = CreateScriptOwner(context_, "ownerRestoredScript");
+    ASSERT_NE(nullptr, gScriptOwner);
+    gScripts[0] = CreateScript(context_, gScriptOwner, "X", 3, RemoveAndRestoreLaterScript);
+    gScripts[1] = CreateScript(context_, gScriptOwner, "Y", 2, ExecuteScriptBlock);
+    gScripts[2] = CreateScript(context_, gScriptOwner, "Z", 1, ExecuteScriptBlock);
+    for (int i = 0; i < 3; ++i)
+        ASSERT_NE(nullptr, gScripts[i]);
+
+    ASSERT_EQ(CK_OK, context_->Play());
+    context_->Process();
+    ExpectScriptExecCounts(1, 1, 1);
+    context_->Process(); // X removes Y.
+    ExpectScriptExecCounts(2, 1, 2);
+    context_->Process(); // X adds Y again, before Z.
+    ExpectScriptExecCounts(3, 2, 3);
+    context_->Process();
+    ExpectScriptExecCounts(4, 3, 4);
+}
+
+TEST_F(CKScriptListTest, ScriptRemovingEveryScriptOfItsOwnerLeavesOtherOwnersRunning) {
+    gScriptOwner = CreateScriptOwner(context_, "ownerRemovedScripts");
+    CKBeObject *otherOwner = CreateScriptOwner(context_, "otherOwnerRemovedScripts");
+    ASSERT_NE(nullptr, gScriptOwner);
+    ASSERT_NE(nullptr, otherOwner);
+    gScripts[0] = CreateScript(context_, gScriptOwner, "X", 2, RemoveEveryScript);
+    gScripts[1] = CreateScript(context_, gScriptOwner, "Y", 1, ExecuteScriptBlock);
+    gScripts[2] = CreateScript(context_, otherOwner, "Z", 0, ExecuteScriptBlock);
+    for (int i = 0; i < 3; ++i)
+        ASSERT_NE(nullptr, gScripts[i]);
+
+    ASSERT_EQ(CK_OK, context_->Play());
+    context_->Process();
+    ExpectScriptExecCounts(1, 1, 1);
+    context_->Process(); // X removes Y and itself.
+    EXPECT_EQ(0, gScriptOwner->GetScriptCount());
+    ExpectScriptExecCounts(2, 1, 2);
+    context_->Process();
+    ExpectScriptExecCounts(2, 1, 3);
+}
+
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
