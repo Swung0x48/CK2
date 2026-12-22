@@ -11,7 +11,7 @@ CKRenderContext::~CKRenderContext() {
         m_Context->m_BehaviorContext.CurrentRenderContext = nullptr;
 }
 
-VxRect CKRenderContext::Get2dRect(CKBOOL viewport) {
+VxRect CKRenderContext::Get2dTargetRect(CKBOOL viewport) {
     VxRect rect;
     if (viewport) {
         GetViewRect(rect);
@@ -19,6 +19,11 @@ VxRect CKRenderContext::Get2dRect(CKBOOL viewport) {
     } else {
         rect = VxRect(0, 0, (float) GetWidth(), (float) GetHeight());
     }
+    return rect;
+}
+
+VxRect CKRenderContext::Get2dRect(CKBOOL viewport) {
+    VxRect rect = Get2dTargetRect(viewport);
     if (!(GetCurrentRenderOptions() & CK_RENDER_FIT2DTOCAMERA))
         return rect;
 

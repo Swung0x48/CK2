@@ -444,6 +444,7 @@ typedef enum CK_2DENTITY_FLAGS
     CK_2DENTITY_CLIPTOCAMERAVIEW       = 0x00000400,    // Clip to camera view rather than to the screen (CK2dEntity::EnableClipToCamera)
     CK_2DENTITY_UPDATEHOMOGENEOUSCOORD = 0x00000800,    // Need to update homogeneous coordinates (used internally)
     CK_2DENTITY_CLIPTOPARENT           = 0x00001000,    // Clip to Parent (CK2dEntity::SetClipToParent)
+    CK_2DENTITY_IGNORECAMERAFIT        = 0x00002000,    // Root uses the entire window or viewport even with CK_RENDER_FIT2DTOCAMERA
     CK_2DENTITY_RESERVED0              = 0x00010000,
     CK_2DENTITY_RESERVED1              = 0x00020000,
     CK_2DENTITY_RESERVED2              = 0x00040000,
