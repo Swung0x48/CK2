@@ -370,7 +370,7 @@ CK_ID CKObjectManager::RegisterObject(CKObject *iObject) {
     } else {
         ++m_ObjectCount;
         if (m_ObjectCount >= m_AllocatedObjectCount) {
-            int newCount = m_AllocatedObjectCount + 100;
+            int newCount = 2 * m_AllocatedObjectCount;
             ObjectSlot *newSlots = new ObjectSlot[newCount]();
             if (m_ObjectSlots) {
                 memcpy(newSlots, m_ObjectSlots, m_AllocatedObjectCount * sizeof(ObjectSlot));
