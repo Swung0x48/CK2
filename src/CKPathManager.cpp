@@ -537,10 +537,10 @@ CKERROR CKPathManager::ResolveFileName(XString &file, int catIdx, int startIdx) 
             }
         }
 
-        // Check Virtools temporary folder
-        XString tempFolder = GetVirtoolsTemporaryFolder();
+        // Check Virtools temporary folder: until somebody has asked for it there is none, and nothing in it
         XString tempPath;
-        if (ResolveNativePathCandidate(tempPath, tempFolder.Str(), filesystemFile.Str(), FALSE)) {
+        if (m_TemporaryFolderExist &&
+            ResolveNativePathCandidate(tempPath, m_TemporaryFolder.Str(), filesystemFile.Str(), FALSE)) {
             file = tempPath;
             return CK_OK;
         }
