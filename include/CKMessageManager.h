@@ -110,6 +110,7 @@ public:
     CKMessageManager(CKContext *Context);
 
 protected:
+    friend class CKSnapshotCodec;
     void AddMessageToObject(CKObject *obj, CKMessage *msg, CKScene *currentscene, CKBOOL recurse);
 
     CKMessage *CreateMessageSingle(CKMessageType type, CKBeObject *dest, CKBeObject *sender);

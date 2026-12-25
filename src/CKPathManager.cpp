@@ -9,6 +9,8 @@
 #include <windows.h>
 #else
 #include <unistd.h>
+#include <limits.h>
+#include <stdlib.h>
 #endif
 
 static void NormalizeNativePathSeparators(XString &path) {
@@ -359,6 +361,80 @@ CKERROR CKPathManager::RenamePath(int catIdx, int pathIdx, XString &path) {
     return CK_OK;
 }
 
+#ifdef __ANDROID__
+void CKPathManager::SetProjectRoots(const char *content, const char *saves) {
+    // Android can expose the same private directory under two absolute names.
+    // Compare real paths on both sides, including under the native bridge.
+    char resolved[PATH_MAX];
+    m_ContentRoot = realpath(content, resolved) ? resolved : content;
+    m_WorkingDirectory = m_ContentRoot;
+    m_SaveRoot = realpath(saves, resolved) ? resolved : saves;
+}
+
+static bool IsBelow(const XString &path, const XString &root) {
+    const int size = root.Length();
+    return size && path.Length() >= size && !strncmp(path.CStr(), root.CStr(), size) &&
+           (path.Length() == size || path[size] == '/');
+}
+
+CKBOOL CKPathManager::ChangeProjectDirectory(const char *directory) {
+    if (!directory || !*directory || m_ContentRoot.Empty()) return FALSE;
+    XString name(directory), path;
+    NormalizeNativePathSeparators(name);
+    if (PathIsAbsolute(name)) path = name;
+    else if (!VxMakePath(path, m_WorkingDirectory.CStr(), name.CStr())) return FALSE;
+    char resolved[PATH_MAX];
+    if (!realpath(path.CStr(), resolved) || !VxDirectoryExists(resolved) ||
+        !IsBelow(XString(resolved), m_ContentRoot)) return FALSE;
+    m_WorkingDirectory = resolved;
+    return TRUE;
+}
+
+CKBOOL CKPathManager::ResolveSavePath(const char *name, XString &path) {
+    if (!name || !*name || m_SaveRoot.Empty()) return FALSE;
+    XString relative(name);
+    NormalizeNativePathSeparators(relative);
+    char canonical[PATH_MAX];
+    // A legacy reference can be relative to a data search directory. Only
+    // map parent components through a real, existing imported file. Never
+    // append them to the writable root or create directories from them.
+    if (!PathIsAbsolute(relative) &&
+        (!strncmp(relative.CStr(), "../", 3) || strstr(relative.CStr(), "/../"))) {
+        XString source(relative);
+        if (ResolveFileName(source, DATA_PATH_IDX) != CK_OK ||
+            !realpath(source.CStr(), canonical) || !IsBelow(XString(canonical), m_ContentRoot) ||
+            !VxFileExists(canonical)) return FALSE;
+        relative = canonical;
+    } else if (!PathIsAbsolute(relative) && m_WorkingDirectory != m_ContentRoot) {
+        // A database opened after SetCurrentDirectory must keep that directory
+        // when mapping its relative name into the writable tree.
+        XString local;
+        if (!VxMakePath(local, m_WorkingDirectory.CStr(), relative.CStr())) return FALSE;
+        relative = local;
+    }
+    if (PathIsAbsolute(relative) && realpath(relative.CStr(), canonical)) relative = canonical;
+    if (IsBelow(relative, m_ContentRoot)) {
+        if (relative.Length() == m_ContentRoot.Length()) return FALSE;
+        relative.Cut(0, m_ContentRoot.Length() + 1);
+    }
+    if (relative.Empty() || relative[0] == '/' || strchr(relative.CStr(), ':')) return FALSE;
+    path = m_SaveRoot;
+    char *part = relative.Str();
+    while (part && *part) {
+        char *next = strchr(part, '/');
+        if (next) *next++ = 0;
+        if (!strcmp(part, "..")) return FALSE;
+        if (*part && strcmp(part, ".")) {
+            path << "/" << part;
+            if (!next) return TRUE;
+            if (!VxDirectoryExists(path.CStr()) && !VxMakeDirectory(path.CStr())) return FALSE;
+        }
+        part = next;
+    }
+    return FALSE;
+}
+#endif
+
 CKERROR CKPathManager::ResolveFileName(XString &file, int catIdx, int startIdx) {
     if (file.Length() <= 0) {
         return CKERR_INVALIDFILE;
@@ -366,6 +442,51 @@ CKERROR CKPathManager::ResolveFileName(XString &file, int catIdx, int startIdx) 
 
     XString filesystemFile = file;
     NormalizeNativePathSeparators(filesystemFile);
+#ifdef __ANDROID__
+    if (!m_ContentRoot.Empty()) {
+        auto allowed = [this](const XString &candidate) {
+            char resolved[PATH_MAX];
+            if (!realpath(candidate.CStr(), resolved)) return false;
+            XString path(resolved);
+            if (IsBelow(path, m_ContentRoot) || IsBelow(path, m_SaveRoot)) return true;
+            return m_TemporaryFolderExist && realpath(m_TemporaryFolder.CStr(), resolved) &&
+                   IsBelow(path, XString(resolved));
+        };
+        XString path;
+        if (PathIsAbsolute(filesystemFile)) {
+            if (ResolveNativeFilePath(filesystemFile) && allowed(filesystemFile)) {
+                file = filesystemFile;
+                return CK_OK;
+            }
+            CKPathSplitter split(filesystemFile.Str());
+            filesystemFile = split.GetName();
+            filesystemFile += split.GetExtension();
+        }
+        if (startIdx == -1) {
+            CKPathSplitter cmo(m_Context->GetLastCmoLoaded());
+            CKPathMaker directory(cmo.GetDrive(), cmo.GetDir(), nullptr, nullptr);
+            const char *locations[] = {m_WorkingDirectory.CStr(), directory.GetFileName(),
+                                       m_TemporaryFolderExist ? m_TemporaryFolder.CStr() : nullptr};
+            for (const char *location : locations) {
+                if (ResolveNativePathCandidate(path, location, filesystemFile.Str(), FALSE) && allowed(path)) {
+                    file = path;
+                    return CK_OK;
+                }
+            }
+        }
+        if (catIdx < 0 || catIdx >= m_Categories.Size()) return CKERR_INVALIDPARAMETER;
+        auto &entries = m_Categories[catIdx].m_Entries;
+        for (int i = startIdx < 0 ? 0 : startIdx; i < entries.Size(); ++i) {
+            if (ResolveNativePathCandidate(path, entries[i].CStr(), filesystemFile.Str(), TRUE) && allowed(path)) {
+                file = path;
+                return CK_OK;
+            }
+        }
+        if (startIdx == -1)
+            m_Context->OutputToConsoleEx("Unresolved project resource [%d] %.200s", catIdx, file.CStr());
+        return CKERR_NOTFOUND;
+    }
+#endif
 
     // If starting index is unspecified, check special locations first
     if (startIdx == -1) {

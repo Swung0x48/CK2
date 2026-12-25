@@ -89,6 +89,7 @@ public:
     CKBOOL IsPlaying();
     CKBOOL IsReseted();
     // Runtime mode
+    void PreProcessFrame();
     CKERROR Process();
 
     CKERROR ClearAll();
@@ -177,6 +178,10 @@ public:
     CKGUID GetSecureGuid();
     CKDWORD GetStartOptions();
     WIN_HANDLE GetMainWindow();
+#ifdef __ANDROID__
+    // A host may lose its native window while keeping the logical context.
+    void SetMainWindow(WIN_HANDLE window) { m_MainWindow = window; }
+#endif
     int GetSelectedRenderEngine();
 
     //----------------------------------------------------------------
@@ -256,6 +261,7 @@ public:
     //------- Runtime Debug Mode
 
     CKERROR ProcessDebugStart(float delta_time = 20.0f);
+    CKERROR ProcessDebugStartRealtime();
     CKBOOL ProcessDebugStep();
     CKERROR ProcessDebugEnd();
     CKDebugContext *GetDebugContext();

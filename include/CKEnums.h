@@ -444,6 +444,8 @@ typedef enum CK_2DENTITY_FLAGS
     CK_2DENTITY_CLIPTOCAMERAVIEW       = 0x00000400,    // Clip to camera view rather than to the screen (CK2dEntity::EnableClipToCamera)
     CK_2DENTITY_UPDATEHOMOGENEOUSCOORD = 0x00000800,    // Need to update homogeneous coordinates (used internally)
     CK_2DENTITY_CLIPTOPARENT           = 0x00001000,    // Clip to Parent (CK2dEntity::SetClipToParent)
+    CK_2DENTITY_IGNORECAMERAFIT        = 0x00002000,    // Root uses the entire window or viewport even with CK_RENDER_FIT2DTOCAMERA
+    CK_2DENTITY_ANCHORCAMERAFIT        = 0x00004000,    // Align the fitted root reference to its STICK edges instead of centering it
     CK_2DENTITY_RESERVED0              = 0x00010000,
     CK_2DENTITY_RESERVED1              = 0x00020000,
     CK_2DENTITY_RESERVED2              = 0x00040000,
@@ -613,6 +615,7 @@ typedef enum CK_RENDER_FLAGS
     CK_RENDER_SKIP3D             = 0x00001000,  // Do not draw 3D objects (nor device callbacks)
     CK_RENDER_SKIPALL            = 0x00002000,  // Skip all rendering work; remains set until the caller removes it.
     CK_RENDER_ADJUSTFOV          = 0x00004000,  // Preserve vertical field of view using the camera aspect ratio.
+    CK_RENDER_FIT2DTOCAMERA      = 0x00008000,  // Fit root homogeneous 2D coordinates to the camera aspect ratio.
     CK_RENDER_OPTIONSMASK        = 0x0000FFFF,  // All rendering flags
 
     CK_RENDER_PLAYERCONTEXT      = 0x00010000,  // Use by behaviors to know render contexts on which they should act.

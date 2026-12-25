@@ -2,6 +2,7 @@
 
 #include "CKFile.h"
 #include "CKGroup.h"
+#include "CKSortPointers.h"
 #include "CKParameter.h"
 #include "CKParameterOut.h"
 #include "CKParameterManager.h"
@@ -1556,7 +1557,7 @@ void CKDataArray::Sort(int c, CKBOOL ascending) {
     g_Order = ascending;
     g_SortFunction = m_FormatArray[c]->m_SortFunction;
 
-    m_DataMatrix.Sort(DataRowCompare);
+    CKSortPointers(m_DataMatrix.Begin(), m_DataMatrix.Size(), DataRowCompare);
 
     m_Order = ascending;
     m_ColumnIndex = c;

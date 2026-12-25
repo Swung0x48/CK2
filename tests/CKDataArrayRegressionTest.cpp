@@ -59,6 +59,26 @@ TEST_F(CKRuntimeFixture, SetElementValueFromParameterClearsUpperBitsForObjectCol
     EXPECT_TRUE(array->IsObjectUsed(target, CKCID_OBJECT));
 }
 
+TEST_F(CKRuntimeFixture, SortKeepsWin32RowOrderForRepeatedKeys) {
+    CKDataArray *array = static_cast<CKDataArray *>(
+        context_->CreateObject(CKCID_DATAARRAY, "SortOrder", CK_OBJECTCREATION_DYNAMIC));
+    ASSERT_NE(nullptr, array);
+    array->InsertColumn(-1, CKARRAYTYPE_INT, "Key");
+    array->InsertColumn(-1, CKARRAYTYPE_INT, "Index");
+
+    int keys[] = {2, 3, 1, 2, 1, 3, 1, 2, 2, 3, 1, 1, 3, 3, 2, 1, 2};
+    const int expected[] = {10, 15, 2, 6, 4, 11, 7, 8, 14, 3, 0, 16, 13, 5, 1, 12, 9};
+    const int count = sizeof(keys) / sizeof(keys[0]);
+    for (int i = 0; i < count; ++i) {
+        array->AddRow();
+        ASSERT_TRUE(array->SetElementValue(i, 0, &keys[i]));
+        ASSERT_TRUE(array->SetElementValue(i, 1, &i));
+    }
+    array->Sort(0, TRUE);
+    for (int i = 0; i < count; ++i)
+        EXPECT_EQ(static_cast<CKUINTPTR>(expected[i]), *array->GetElement(i, 1));
+}
+
 TEST_F(CKRuntimeFixture, UniqueRemovesDuplicatesOnly) {
     CKDataArray *array = static_cast<CKDataArray *>(
         context_->CreateObject(CKCID_DATAARRAY, "DataArrayUniqueRegression", CK_OBJECTCREATION_DYNAMIC));

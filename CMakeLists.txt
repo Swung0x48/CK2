@@ -51,6 +51,7 @@ endif ()
 # Project options
 # =============================================================================
 option(CK2_BUILD_TESTS "Build the test suite" OFF)
+option(CK2_ENABLE_RUNTIME_SNAPSHOT "Build experimental runtime snapshot support" OFF)
 option(CK2_BUILD_SHARED "Build CK2 as a shared library" ON)
 option(CK2_BUILD_STATIC "Build CK2 as a static library" OFF)
 option(CK2_INSTALL "Generate install target" ${CK2_IS_TOP_LEVEL})

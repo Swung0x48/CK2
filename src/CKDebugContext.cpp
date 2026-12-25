@@ -50,7 +50,7 @@ CKBOOL CKDebugContext::DebugStep() {
         StepBehavior();
     } else if (CurrentScript) {
         BehaviorStack.Clear();
-        BehaviorStack.InsertRear(CurrentScript);
+        // StepInto pushes callers. The root script has no caller to resume.
         CurrentScript->ResetExecutionTime();
         CurrentScript->ExecuteStepStart();
         SubBehavior = nullptr;
@@ -67,11 +67,6 @@ CKBOOL CKDebugContext::DebugStep() {
                 if (!beh)
                     continue;
 
-                CK_BEHAVIOR_FLAGS flags = beh->GetFlags();
-                if ((flags & (CKBEHAVIOR_ACTIVATENEXTFRAME | CKBEHAVIOR_DEACTIVATENEXTFRAME)) != 0) {
-                    CurrentScript->Activate(flags & CKBEHAVIOR_ACTIVATENEXTFRAME, flags & CKBEHAVIOR_RESETNEXTFRAME);
-                    CurrentScript->ModifyFlags(0, CKBEHAVIOR_ACTIVATENEXTFRAME | CKBEHAVIOR_RESETNEXTFRAME | CKBEHAVIOR_DEACTIVATENEXTFRAME);
-                }
                 if (CurrentScript->IsActive())
                     break;
                 CurrentScript = nullptr;

@@ -121,6 +121,12 @@ public:
 
     // Virtools temporary storage folder...
     DLL_EXPORT XString GetVirtoolsTemporaryFolder();
+#ifdef __ANDROID__
+    DLL_EXPORT void SetProjectRoots(const char *content, const char *saves);
+    DLL_EXPORT CKBOOL ChangeProjectDirectory(const char *directory);
+    DLL_EXPORT CKBOOL ResolveSavePath(const char *name, XString &path);
+    const XString &GetProjectDirectory() const { return m_WorkingDirectory; }
+#endif
 
 protected:
     void Clean();
@@ -135,6 +141,11 @@ protected:
     CKPATHCATEGORYVECTOR m_Categories;
     XString m_TemporaryFolder;
     CKBOOL m_TemporaryFolderExist;
+#ifdef __ANDROID__
+    XString m_ContentRoot;
+    XString m_WorkingDirectory;
+    XString m_SaveRoot;
+#endif
 };
 
 #endif // CKPATHMANAGER_H

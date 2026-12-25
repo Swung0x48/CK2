@@ -5,6 +5,7 @@
 #include "CKBehaviorPrototype.h"
 #include "CKBeObject.h"
 #include "CKScene.h"
+#include "CKSortPointers.h"
 #include "CKFile.h"
 #include "CKParameter.h"
 #include "CKParameterIn.h"
@@ -1214,7 +1215,7 @@ CKERROR CKBehavior::AddSubBehavior(CKBehavior *cbk) {
     cbk->m_Flags &= ~CKBEHAVIOR_TOPMOST;
 
     m_GraphData->m_SubBehaviors.AddIfNotHere(cbk);
-    m_GraphData->m_SubBehaviors.Sort(BehaviorPrioritySort);
+    SortSubs();
 
     if (!cbk->m_InputTargetParam && CKIsChildClassOf(cbk->GetCompatibleClassID(), m_CompatibleClassID)) {
         SetCompatibleClassID(cbk->GetCompatibleClassID());
@@ -2386,8 +2387,11 @@ void CKBehavior::SetParent(CKBehavior *parent) {
 }
 
 void CKBehavior::SortSubs() {
-    if (m_GraphData)
-        m_GraphData->m_SubBehaviors.Sort(BehaviorPrioritySort);
+    if (!m_GraphData)
+        return;
+
+    XObjectPointerArray &subs = m_GraphData->m_SubBehaviors;
+    CKSortPointers(subs.Begin(), subs.Size(), BehaviorPrioritySort);
 }
 
 void CKBehavior::ResetExecutionTime() {

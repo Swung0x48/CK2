@@ -170,6 +170,7 @@ public:
     void RemoveFromSelfScenes(CKSceneObject *o);
 
 protected:
+    friend class CKSnapshotCodec;
     XBitArray m_Groups;
     XObjectPointerArray *m_ScriptArray;
     XArray<CKMessage *> *m_LastFrameMessages;

@@ -513,6 +513,13 @@ public:
     *************************************************/
     virtual void GetViewRect(VxRect &rect) = 0;
 
+    // Full target for homogeneous 2D layout, local to the window or viewport.
+    VxRect Get2dTargetRect(CKBOOL viewport);
+
+    // Reference for homogeneous 2D layout.
+    // CK_RENDER_FIT2DTOCAMERA centers the camera aspect inside that area.
+    VxRect Get2dRect(CKBOOL viewport = FALSE);
+
     /*****************************************************
     Summary:Returns the current pixel format of the context.
 
