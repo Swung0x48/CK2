@@ -414,8 +414,11 @@ void CKObjectManager::ReserveObjectSlots(int count) {
 }
 
 CKERROR CKObjectManager::SetFreeObjectIDs(int count, const XObjectArray &ids) {
-    if (count < m_ObjectCount || count >= MaxObjectSlots)
+    if (count < 0 || count >= MaxObjectSlots)
         return CKERR_INVALIDPARAMETER;
+    for (int id = count + 1; id <= m_ObjectCount; ++id)
+        if (GetObject(id))
+            return CKERR_INVALIDPARAMETER;
 
     XBitArray listed;
     listed.CheckSize(count + 1);

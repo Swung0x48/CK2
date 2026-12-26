@@ -42,10 +42,11 @@ public:
     void FinishRegisterObject(CKObject *iObject);
     void UnRegisterObject(CK_ID id);
 
-    // The highest number given out so far (it never goes down) and the numbers
-    // to give out again, the last one first. A number below count that has no
-    // object and is not listed stays unused. Changes nothing when it refuses:
-    // a listed number is in use, listed twice or out of range.
+    // The highest number given out so far and the numbers to give out again,
+    // the last one first. A number below count that has no object and is not
+    // listed stays unused; one above count is new again.
+    // Changes nothing when it refuses: a listed number is in use,
+    // listed twice or out of range, or an object has a number above count.
     CKERROR SetFreeObjectIDs(int count, const XObjectArray &ids);
 
     CKObject *GetObjectByName(CKSTRING name, CKObject *previous = NULL);

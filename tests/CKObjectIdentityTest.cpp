@@ -217,6 +217,19 @@ TEST_F(CKObjectIdentityTest, FreeNumbersAreGivenOutAsSetAndUsedOnesAreRefused) {
     EXPECT_EQ(nullptr, Context->GetObject(last + 1));
     EXPECT_EQ(object, Context->GetObject(last));
 }
+TEST_F(CKObjectIdentityTest, TheHighestNumberGoesBackToTheHighestInUse) {
+    auto *manager = Context->m_ObjectManager;
+    const CK_ID kept = Context->CreateObject(CKCID_OBJECT)->GetID();
+    auto *passing = Context->CreateObject(CKCID_OBJECT); ASSERT_NE(nullptr, passing);
+    const CK_ID number = passing->GetID();
+    const auto handle = Context->GetObjectHandle(number);
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, manager->SetFreeObjectIDs(kept, XObjectArray()));
+    EXPECT_EQ(passing, Context->GetObject(number));
+    Context->DestroyObject(passing);
+    ASSERT_EQ(CK_OK, manager->SetFreeObjectIDs(kept, XObjectArray()));
+    EXPECT_EQ(number, Context->CreateObject(CKCID_OBJECT)->GetID());
+    EXPECT_EQ(nullptr, Context->GetObjectByHandle(handle));
+}
 TEST_F(CKObjectIdentityTest, AClassListTakesAnotherOrderOfTheSameObjectsOnly) {
     auto *manager = Context->m_ObjectManager;
     const CK_ID a = Context->CreateObject(CKCID_GROUP)->GetID(), b = Context->CreateObject(CKCID_GROUP)->GetID();
