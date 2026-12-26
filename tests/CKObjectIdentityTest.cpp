@@ -199,4 +199,22 @@ TEST_F(CKObjectIdentityTest, RuntimeRestartDoesNotReissueAnOldLifetime) {
     EXPECT_EQ(nullptr, Context->GetObjectByHandle(handle));
     EXPECT_NE(handle.Lifetime, Context->GetObjectHandle(handle.Id).Lifetime);
 }
+TEST_F(CKObjectIdentityTest, FreeNumbersAreGivenOutAsSetAndUsedOnesAreRefused) {
+    auto *manager = Context->m_ObjectManager;
+    auto *object = Context->CreateObject(CKCID_OBJECT, "First"); ASSERT_NE(nullptr, object);
+    const CK_ID last = object->GetID();
+    XObjectArray ids;
+    ids.PushBack(last + 3000); ids.PushBack(last);
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, manager->SetFreeObjectIDs(last + 3000, ids));
+    ids[1] = last + 3000;
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, manager->SetFreeObjectIDs(last + 3000, ids));
+    ids[1] = last + 2;
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, manager->SetFreeObjectIDs(last + 2, ids));
+    ASSERT_EQ(CK_OK, manager->SetFreeObjectIDs(last + 3000, ids));
+    EXPECT_EQ(last + 2, Context->CreateObject(CKCID_OBJECT)->GetID());
+    EXPECT_EQ(last + 3000, Context->CreateObject(CKCID_OBJECT)->GetID());
+    EXPECT_EQ(last + 3001, Context->CreateObject(CKCID_OBJECT)->GetID());
+    EXPECT_EQ(nullptr, Context->GetObject(last + 1));
+    EXPECT_EQ(object, Context->GetObject(last));
+}
 } // namespace

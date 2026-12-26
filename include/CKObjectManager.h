@@ -39,6 +39,12 @@ public:
     void FinishRegisterObject(CKObject *iObject);
     void UnRegisterObject(CK_ID id);
 
+    // The highest number given out so far (it never goes down) and the numbers
+    // to give out again, the last one first. A number below count that has no
+    // object and is not listed stays unused. Changes nothing when it refuses:
+    // a listed number is in use, listed twice or out of range.
+    CKERROR SetFreeObjectIDs(int count, const XObjectArray &ids);
+
     CKObject *GetObjectByName(CKSTRING name, CKObject *previous = NULL);
     CKObject *GetObjectByName(CKSTRING name, CK_CLASSID cid, CKObject *previous = NULL);
     CKObject *GetObjectByNameAndParentClass(CKSTRING name, CK_CLASSID pcid, CKObject *previous = NULL);
@@ -110,6 +116,10 @@ public:
     XBitArray m_GroupGlobalIndex;
 
 private:
+    enum { MaxObjectSlots = 1 << 24 };
+
+    void ReserveObjectSlots(int count);
+
     struct ObjectSlot {
         CKObject *Object;
         CKQWORD Lifetime;

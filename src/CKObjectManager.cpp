@@ -368,21 +368,46 @@ CK_ID CKObjectManager::RegisterObject(CKObject *iObject) {
     if (!m_FreeObjectIDs.IsEmpty()) {
         id = m_FreeObjectIDs.PopBack();
     } else {
-        ++m_ObjectCount;
-        if (m_ObjectCount >= m_AllocatedObjectCount) {
-            int newCount = 2 * m_AllocatedObjectCount;
-            ObjectSlot *newSlots = new ObjectSlot[newCount]();
-            if (m_ObjectSlots) {
-                memcpy(newSlots, m_ObjectSlots, m_AllocatedObjectCount * sizeof(ObjectSlot));
-                delete[] m_ObjectSlots;
-            }
-            m_ObjectSlots = newSlots;
-            m_AllocatedObjectCount = newCount;
-        }
-        id = m_ObjectCount;
+        ReserveObjectSlots(m_ObjectCount + 1);
+        id = ++m_ObjectCount;
     }
     m_ObjectSlots[id] = {iObject, lifetime};
     return id;
+}
+
+void CKObjectManager::ReserveObjectSlots(int count) {
+    if (count < m_AllocatedObjectCount)
+        return;
+
+    int newCount = 2 * m_AllocatedObjectCount;
+    while (newCount <= count)
+        newCount *= 2;
+    ObjectSlot *newSlots = new ObjectSlot[newCount]();
+    if (m_ObjectSlots) {
+        memcpy(newSlots, m_ObjectSlots, m_AllocatedObjectCount * sizeof(ObjectSlot));
+        delete[] m_ObjectSlots;
+    }
+    m_ObjectSlots = newSlots;
+    m_AllocatedObjectCount = newCount;
+}
+
+CKERROR CKObjectManager::SetFreeObjectIDs(int count, const XObjectArray &ids) {
+    if (count < m_ObjectCount || count >= MaxObjectSlots)
+        return CKERR_INVALIDPARAMETER;
+
+    XBitArray listed;
+    listed.CheckSize(count + 1);
+    for (int i = 0; i < ids.Size(); ++i) {
+        const CK_ID id = ids[i];
+        if (id == 0 || id > static_cast<CK_ID>(count) || GetObject(id) || listed.IsSet(id))
+            return CKERR_INVALIDPARAMETER;
+        listed.Set(id);
+    }
+
+    ReserveObjectSlots(count);
+    m_ObjectCount = count;
+    m_FreeObjectIDs = ids;
+    return CK_OK;
 }
 
 void CKObjectManager::FinishRegisterObject(CKObject *iObject) {
