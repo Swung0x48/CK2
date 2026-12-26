@@ -172,6 +172,28 @@ public:
     int m_Size;
 };
 
+/*************************************************
+Summary: A host's store of files in unpacked form, so that a file loaded before is not unpacked and checked again.
+
+Remarks:
+    + A host derives its store from this class and hands it to CKPathManager::SetUnpackedFiles.
+    + The unpacked form of a file is its header as it is, the two parts behind it unpacked, and the rest as it is.
+    Only files of version 8 and 9 have one.
+    + What Load returns is not checked against the checksum of the file: the store answers for it.
+See also: CKPathManager::SetUnpackedFiles, CKFile::OpenFile
+*************************************************/
+class CKUnpackedFiles
+{
+public:
+    virtual ~CKUnpackedFiles() {}
+
+    // The unpacked form of the file, in memory from new char[] that CKFile deletes. NULL when the store has none, or
+    // the file is not the one it was made of: then CKFile reads the file.
+    virtual char *Load(CKSTRING filename, int &size) = 0;
+    // A file that Load had nothing for was read, its checksum was right, and this is its unpacked form.
+    virtual void Keep(CKSTRING filename, const char *file, int fileSize, const char *form, int formSize) = 0;
+};
+
 DLL_EXPORT CKDWORD GetCurrentFileLoadOption();
 DLL_EXPORT CKDWORD GetCurrentFileVersion();
 
@@ -240,6 +262,7 @@ protected:
     CKERROR ReturnWithParserCleanup(CKBufferParser *parser, CKBufferParser **ParserPtr, CKERROR err);
     void FinalizeSaveState();
 
+    CKERROR StartReading(CK_LOAD_FLAGS Flags);
     CKERROR ReadFileHeaders(CKBufferParser **ParserPtr);
     CKERROR ReadFileData(CKBufferParser **ParserPtr);
     void FinishLoading(CKObjectArray *list, CKDWORD flags);

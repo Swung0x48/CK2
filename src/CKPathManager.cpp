@@ -214,6 +214,7 @@ CKPathManager::CKPathManager(CKContext *Context) : CKBaseManager(Context, PATH_M
 
     m_TemporaryFolderExist = FALSE;
     m_TemporaryFolder = CKGetTempPath(Context);
+    m_UnpackedFiles = nullptr;
 
     m_Context->RegisterNewManager(this);
 }
