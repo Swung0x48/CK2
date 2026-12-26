@@ -191,7 +191,7 @@ set(CK2_SOURCES
 
 list(PREPEND CK2_SOURCES CK2Module.cpp)
 if (CK2_ENABLE_RUNTIME_SNAPSHOT)
-    list(APPEND CK2_SOURCES CKRuntimeSnapshot.cpp)
+    list(APPEND CK2_SOURCES CKRuntimeSnapshot.cpp CKRuntimeSnapshotObjects.cpp)
     list(APPEND CK2_PUBLIC_HEADERS ${CK2_INCLUDE_DIR}/CKRuntimeSnapshot.h)
 endif ()
 

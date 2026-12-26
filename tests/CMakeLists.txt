@@ -646,6 +646,15 @@ add_ck2_test(CKBehaviorSchedulerEdgeRegressionTest
         CK2 VxMath
 )
 
+if (CK2_ENABLE_RUNTIME_SNAPSHOT)
+    add_ck2_test(CKRuntimeSnapshotObjectsTest
+            SOURCES
+            CKRuntimeSnapshotObjectsTest.cpp
+            DEPENDENCIES
+            CK2 VxMath
+    )
+endif ()
+
 add_ck2_test(CKDataArrayRegressionTest
         SOURCES
         CKDataArrayRegressionTest.cpp
