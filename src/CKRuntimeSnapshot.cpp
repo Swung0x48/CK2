@@ -166,9 +166,11 @@ CKSnapshotResult CKSnapshotCodec::Run(CKDWORD revision, const CKSnapshotSection 
     Expect(count);
     ctx->m_ObjectManager->GetObjectListByType(CKCID_OBJECT, objects, TRUE);
     Expect(objects.Size());
+    places.Resize(ctx->m_ObjectManager->GetObjectsCount() + 1);
+    places.Memset(0);
     for (int i = 0; i < objects.Size() && Good(); ++i) {
         CKObject *obj = objects[i];
-        indices.Insert(obj->GetID(), i+1, FALSE);
+        places[obj->GetID()] = i+1;
         Expect(obj->GetClassID());
         Identity(obj->GetName());
     }

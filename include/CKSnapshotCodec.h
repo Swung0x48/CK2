@@ -87,9 +87,10 @@ private:
     }
     int Index(CKObject *object) {
         if (!object) return 0;
-        int *index = indices.FindPtr(object->GetID());
+        const CK_ID number = object->GetID();
+        const int index = number < CK_ID(places.Size()) ? places[number] : 0;
         if (!index) Fail(CK_SNAPSHOT_TOPOLOGY);
-        return index ? *index : 0;
+        return index;
     }
     CKObject *Ref(CKObject *source, CK_CLASSID type, bool optional = false) {
         int index = Value(out ? Index(source) : 0);
@@ -118,7 +119,7 @@ private:
     bool apply; // the last pass, which restores
     CKSnapshotResult status = CK_SNAPSHOT_OK;
     XObjectPointerArray objects;
-    XSHashTable<int, CK_ID> indices;
+    XArray<int> places; // by number, 1 + the object's place in objects; 0 for a number without an object
     XArray<CKMessage *> messages;
     const CKSnapshotSection *sections = nullptr;
     int sectionCount = 0;

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <vector>
 
 #include "CKAll.h"
@@ -116,6 +117,37 @@ TEST_F(CKRuntimeSnapshotObjectsTest, RestoreTakesTheObjectsMade) {
     b.ctx->GetBehaviorManager()->ManageObjectsActivity();
     ASSERT_EQ(1, b.ctx->GetBehaviorManager()->GetObjectsCount());
     EXPECT_FALSE(b.ctx->GetBehaviorManager()->GetObject(0)->IsDynamic());
+}
+
+// The catalog goes by class, the numbers do not: they alternate, with gaps, and
+// the highest one is in use.
+TEST_F(CKRuntimeSnapshotObjectsTest, ReferencesFindObjectsWhoseNumbersAreNotInCatalogOrder) {
+    XArray<CKBYTE> table, state;
+    std::vector<CK_ID> waiting;
+    {
+        World a;
+        for (int i = 0; i < 300; ++i) {
+            a.Make(CKCID_GROUP, "Group");
+            CKObject *gone = i % 7 ? nullptr : a.Make(CKCID_GROUP, "Gone");
+            auto *object = a.Make<CKBeObject>(CKCID_BEOBJECT, "Waiting");
+            if (gone) a.ctx->DestroyObject(gone);
+            if (i % 50 && i != 299) continue;
+            a.ctx->GetBehaviorManager()->AddObjectNextFrame(object);
+            waiting.push_back(object->GetID());
+        }
+        ASSERT_EQ(waiting.back(), CK_ID(a.ctx->m_ObjectManager->GetObjectsCount()));
+        table = a.Table();
+        ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Capture(a.ctx, Revision, state));
+    }
+    World b;
+    ASSERT_EQ(CK_SNAPSHOT_OK, b.Create(table));
+    ASSERT_EQ(CK_SNAPSHOT_OK, CKRuntimeSnapshot::Restore(b.ctx, Revision, state.Begin(), state.Size()));
+    CKBehaviorManager *manager = b.ctx->GetBehaviorManager();
+    manager->ManageObjectsActivity();
+    std::vector<CK_ID> found;
+    for (int i = 0; i < manager->GetObjectsCount(); ++i) found.push_back(manager->GetObject(i)->GetID());
+    std::sort(found.begin(), found.end());
+    EXPECT_EQ(waiting, found);
 }
 
 TEST_F(CKRuntimeSnapshotObjectsTest, TheMakerIsAskedForEveryObjectThatIsMissing) {
