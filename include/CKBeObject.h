@@ -99,6 +99,10 @@ public:
     CKERROR RemoveAllScripts();
     CKBehavior *GetScript(int pos);
     int GetScriptCount();
+    // Puts back a list of scripts as it was, in its order: no script is told, no
+    // owner changes and none is put into a scene. Refuses a list that names one
+    // twice or a behavior that is not owned by this object.
+    CKERROR SetScripts(const XObjectPointerArray &scripts);
 
     //-----------------------------------------------------------------
     // Priority

@@ -264,6 +264,27 @@ int CKBeObject::GetScriptCount() {
     return m_ScriptArray ? m_ScriptArray->Size() : 0;
 }
 
+CKERROR CKBeObject::SetScripts(const XObjectPointerArray &scripts) {
+    for (int i = 0; i < scripts.Size(); ++i) {
+        CKObject *script = scripts[i];
+        if (!script || script->GetClassID() != CKCID_BEHAVIOR || ((CKBehavior *) script)->GetOwner() != this)
+            return CKERR_INVALIDPARAMETER;
+        for (int j = 0; j < i; ++j)
+            if (scripts[j] == script)
+                return CKERR_ALREADYPRESENT;
+    }
+
+    if (scripts.IsEmpty()) {
+        delete m_ScriptArray;
+        m_ScriptArray = nullptr;
+    } else if (m_ScriptArray) {
+        *m_ScriptArray = scripts;
+    } else {
+        m_ScriptArray = new XObjectPointerArray(scripts);
+    }
+    return CK_OK;
+}
+
 int CKBeObject::GetPriority() {
     return m_Priority;
 }

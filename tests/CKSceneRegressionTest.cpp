@@ -105,3 +105,34 @@ int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+TEST_F(CKRuntimeFixture, ScriptsArePutBackInTheirOrderWithoutTellingThem) {
+    ASSERT_EQ(CK_OK, context_->ClearAll());
+
+    auto *owner = static_cast<CKBeObject *>(context_->CreateObject(CKCID_BEOBJECT, MakeUniqueName("Owner").Str()));
+    auto *other = static_cast<CKBeObject *>(context_->CreateObject(CKCID_BEOBJECT, MakeUniqueName("Other").Str()));
+    CKBehavior *scripts[3];
+    for (auto *&script : scripts) {
+        script = static_cast<CKBehavior *>(context_->CreateObject(CKCID_BEHAVIOR, MakeUniqueName("Script").Str()));
+        ASSERT_EQ(CK_OK, script->SetOwner(&script == &scripts[2] ? other : owner, FALSE));
+    }
+
+    XObjectPointerArray list;
+    list.PushBack(scripts[1]);
+    list.PushBack(scripts[0]);
+    ASSERT_EQ(CK_OK, owner->SetScripts(list));
+    ASSERT_EQ(2, owner->GetScriptCount());
+    EXPECT_EQ(scripts[1], owner->GetScript(0));
+    EXPECT_EQ(scripts[0], owner->GetScript(1));
+
+    list.PushBack(scripts[2]);
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, owner->SetScripts(list));
+    list[2] = scripts[1];
+    EXPECT_EQ(CKERR_ALREADYPRESENT, owner->SetScripts(list));
+    EXPECT_EQ(2, owner->GetScriptCount());
+
+    list.Clear();
+    EXPECT_EQ(CK_OK, owner->SetScripts(list));
+    EXPECT_EQ(0, owner->GetScriptCount());
+    EXPECT_EQ(owner, scripts[0]->GetOwner());
+}
