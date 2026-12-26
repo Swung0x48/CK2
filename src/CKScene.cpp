@@ -1172,3 +1172,50 @@ CKSceneObjectDesc *CKScene::AddObjectDesc(CKSceneObject *o) {
     o->AddSceneIn(this);
     return it;
 }
+
+// A table that is iterated in this order, or false: the order is that of the
+// buckets, and within one the last inserted comes first.
+static bool MakeDescTable(const XArray<CKSceneObjectDesc> &descs, CKSODHash &result) {
+    const int maxBuckets = 1 << 24;
+    for (int buckets = 16; buckets <= maxBuckets && buckets / 64 <= descs.Size() + 1; buckets *= 2) {
+        CKSODHash table(buckets);
+        for (int i = descs.Size() - 1; i >= 0; --i)
+            table.InsertUnique(descs[i].m_Object, descs[i]);
+        int place = 0;
+        for (CKSODHashIt it = table.Begin(); it != table.End() && (*it).m_Object == descs[place].m_Object; ++it)
+            ++place;
+        if (place == descs.Size()) {
+            result = table;
+            return true;
+        }
+    }
+    return false;
+}
+
+CKERROR CKScene::SetObjectDescs(const XArray<CKSceneObjectDesc> &descs) {
+    XHashTable<int, CK_ID> places;
+    for (int i = 0; i < descs.Size(); ++i) {
+        CKObject *object = m_Context->GetObject(descs[i].m_Object);
+        if (!CKIsChildClassOf(object, CKCID_SCENEOBJECT) || object->GetClassID() == CKCID_SCENE)
+            return CKERR_INVALIDPARAMETER;
+        if (!places.TestInsert(descs[i].m_Object, i).m_New)
+            return CKERR_ALREADYPRESENT;
+    }
+    CKSODHash members;
+    if (!MakeDescTable(descs, members))
+        return CKERR_INVALIDPARAMETER;
+
+    for (CKSODHashIt it = m_SceneObjects.Begin(); it != m_SceneObjects.End(); ++it) {
+        const CKSceneObjectDesc &old = *it;
+        const int *place = places.FindPtr(old.m_Object);
+        if (!place || descs[*place].m_InitialValue != old.m_InitialValue)
+            delete old.m_InitialValue;
+        CKObject *object = m_Context->GetObject(old.m_Object);
+        if (!place && object)
+            ((CKSceneObject *) object)->RemoveSceneIn(this);
+    }
+    m_SceneObjects = members;
+    for (int i = 0; i < descs.Size(); ++i)
+        ((CKSceneObject *) m_Context->GetObject(descs[i].m_Object))->AddSceneIn(this);
+    return CK_OK;
+}

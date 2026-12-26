@@ -136,3 +136,47 @@ TEST_F(CKRuntimeFixture, ScriptsArePutBackInTheirOrderWithoutTellingThem) {
     EXPECT_EQ(0, owner->GetScriptCount());
     EXPECT_EQ(owner, scripts[0]->GetOwner());
 }
+
+TEST_F(CKRuntimeFixture, ObjectDescsArePutBackInTheirOrder) {
+    ASSERT_EQ(CK_OK, context_->ClearAll());
+
+    auto *scene = static_cast<CKScene *>(context_->CreateObject(CKCID_SCENE, MakeUniqueName("SceneFrom").Str()));
+    auto *copy = static_cast<CKScene *>(context_->CreateObject(CKCID_SCENE, MakeUniqueName("SceneTo").Str()));
+    XObjectPointerArray objects;
+    for (int i = 0; i < 100; ++i) {
+        objects.PushBack(context_->CreateObject(CKCID_SCENEOBJECT, nullptr));
+        scene->AddObject(static_cast<CKSceneObject *>(objects[i]));
+    }
+    for (int i = 0; i < 90; i += 3) // the table stays as large as it was
+        scene->RemoveObject(static_cast<CKSceneObject *>(objects[i]));
+    auto *first = static_cast<CKSceneObject *>(objects[1]), *gone = static_cast<CKSceneObject *>(objects[0]);
+    copy->AddObject(first);
+    copy->AddObject(gone);
+    copy->SetObjectInitialValue(first, CKSaveObjectState(first));
+
+    XArray<CKSceneObjectDesc> descs;
+    for (auto it = scene->GetObjectIterator(); !it.End(); it++) {
+        CKSceneObjectDesc desc = *it.GetObjectDesc();
+        desc.m_Flags = CK_SCENEOBJECT_START_LEAVE | CK_SCENEOBJECT_ACTIVE;
+        if (desc.m_Object == first->GetID()) desc.m_InitialValue = CKSaveObjectState(first);
+        descs.PushBack(desc);
+    }
+    ASSERT_EQ(CK_OK, copy->SetObjectDescs(descs));
+    ASSERT_EQ(descs.Size(), copy->GetObjectCount());
+    int place = 0;
+    for (auto it = copy->GetObjectIterator(); !it.End(); it++, ++place) {
+        EXPECT_EQ(descs[place].m_Object, it.GetObjectID());
+        EXPECT_EQ(descs[place].m_Flags, it.GetObjectDesc()->m_Flags);
+        EXPECT_TRUE(static_cast<CKSceneObject *>(context_->GetObject(it.GetObjectID()))->IsInScene(copy));
+    }
+    EXPECT_NE(nullptr, copy->GetObjectInitialValue(first));
+    EXPECT_FALSE(gone->IsInScene(copy));
+    ASSERT_EQ(CK_OK, copy->SetObjectDescs(descs)); // the same initial value stays
+    EXPECT_NE(nullptr, copy->GetObjectInitialValue(first));
+
+    descs.PushBack(descs[0]);
+    EXPECT_EQ(CKERR_ALREADYPRESENT, copy->SetObjectDescs(descs));
+    descs[descs.Size() - 1].m_Object = scene->GetID();
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, copy->SetObjectDescs(descs));
+    EXPECT_EQ(descs.Size() - 1, copy->GetObjectCount());
+}

@@ -243,6 +243,13 @@ public:
 
     DLL_EXPORT CKSceneObjectDesc *AddObjectDesc(CKSceneObject *o);
 
+    // Puts back the members of the scene with their flags and initial values, to
+    // be iterated in the order given. Nothing gets activated and no manager is
+    // told. The scene owns the initial values from then on. Changes nothing when
+    // it refuses: an object that does not exist, is a scene or is named twice, or
+    // an order the scene's table cannot have.
+    DLL_EXPORT CKERROR SetObjectDescs(const XArray<CKSceneObjectDesc> &descs);
+
 protected:
     int m_SceneGlobalIndex;
     CKSODHash m_SceneObjects;
