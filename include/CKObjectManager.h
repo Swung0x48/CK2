@@ -34,6 +34,9 @@ public:
 
     int GetObjectsCountByClassID(CK_CLASSID cid);
     CK_ID *GetObjectsListByClassID(CK_CLASSID cid);
+    // The order the objects of exactly this class are listed in. Refuses any
+    // list that does not hold the same objects.
+    CKERROR SetClassObjectOrder(CK_CLASSID cid, const XObjectArray &ids);
 
     CK_ID RegisterObject(CKObject *iObject);
     void FinishRegisterObject(CKObject *iObject);

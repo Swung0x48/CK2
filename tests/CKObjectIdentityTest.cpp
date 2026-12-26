@@ -217,4 +217,22 @@ TEST_F(CKObjectIdentityTest, FreeNumbersAreGivenOutAsSetAndUsedOnesAreRefused) {
     EXPECT_EQ(nullptr, Context->GetObject(last + 1));
     EXPECT_EQ(object, Context->GetObject(last));
 }
+TEST_F(CKObjectIdentityTest, AClassListTakesAnotherOrderOfTheSameObjectsOnly) {
+    auto *manager = Context->m_ObjectManager;
+    const CK_ID a = Context->CreateObject(CKCID_GROUP)->GetID(), b = Context->CreateObject(CKCID_GROUP)->GetID();
+    const CK_ID other = Context->CreateObject(CKCID_OBJECT)->GetID();
+    XObjectArray ids;
+    ids.PushBack(b);
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, manager->SetClassObjectOrder(CKCID_GROUP, ids));
+    ids.PushBack(b);
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, manager->SetClassObjectOrder(CKCID_GROUP, ids));
+    ids[1] = 0x80000001;
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, manager->SetClassObjectOrder(CKCID_GROUP, ids));
+    ids[1] = other;
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, manager->SetClassObjectOrder(CKCID_GROUP, ids));
+    ids[1] = a;
+    ASSERT_EQ(CK_OK, manager->SetClassObjectOrder(CKCID_GROUP, ids));
+    EXPECT_EQ(b, manager->GetObjectsListByClassID(CKCID_GROUP)[0]);
+    EXPECT_EQ(a, manager->GetObjectsListByClassID(CKCID_GROUP)[1]);
+}
 } // namespace

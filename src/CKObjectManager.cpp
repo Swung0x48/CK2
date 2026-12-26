@@ -27,6 +27,21 @@ static CKQWORD NextObjectLifetime() {
     }
 }
 
+// Whether both lists hold the same objects, each of them once.
+static bool IsReordering(const XObjectArray &current, const XObjectArray &wanted) {
+    if (current.Size() != wanted.Size())
+        return false;
+    XBitArray members;
+    for (int i = 0; i < current.Size(); ++i)
+        members.Set(current[i]);
+    for (int i = 0; i < wanted.Size(); ++i) {
+        if (int(wanted[i]) <= 0 || !members.IsSet(wanted[i]))
+            return false;
+        members.Unset(wanted[i]);
+    }
+    return true;
+}
+
 int CKObjectManager::ObjectsByClass(CK_CLASSID cid, CKBOOL derived, CK_ID *obj_ids) {
     if (cid < 0 || cid >= g_MaxClassID)
         return 0;
@@ -360,6 +375,13 @@ int CKObjectManager::GetObjectsCountByClassID(CK_CLASSID cid) {
 CK_ID *CKObjectManager::GetObjectsListByClassID(CK_CLASSID cid) {
     if (cid < 0 || cid >= g_MaxClassID) return nullptr;
     return m_ClassLists[cid].Begin();
+}
+
+CKERROR CKObjectManager::SetClassObjectOrder(CK_CLASSID cid, const XObjectArray &ids) {
+    if (cid < 0 || cid >= g_MaxClassID || !IsReordering(m_ClassLists[cid], ids))
+        return CKERR_INVALIDPARAMETER;
+    m_ClassLists[cid] = ids;
+    return CK_OK;
 }
 
 CK_ID CKObjectManager::RegisterObject(CKObject *iObject) {
