@@ -191,8 +191,9 @@ set(CK2_SOURCES
 
 list(PREPEND CK2_SOURCES CK2Module.cpp)
 if (CK2_ENABLE_RUNTIME_SNAPSHOT)
-    list(APPEND CK2_SOURCES CKRuntimeSnapshot.cpp CKRuntimeSnapshotObjects.cpp)
+    list(APPEND CK2_SOURCES CKRuntimeSnapshot.cpp CKRuntimeSnapshotObjects.cpp CKSnapshotScripts.cpp)
     list(APPEND CK2_PUBLIC_HEADERS ${CK2_INCLUDE_DIR}/CKRuntimeSnapshot.h)
+    list(APPEND CK2_PRIVATE_HEADERS ${CK2_INCLUDE_DIR}/CKSnapshotCodec.h)
 endif ()
 
 # Function to configure common target settings
@@ -347,6 +348,7 @@ if (CK2_INSTALL)
             COMPONENT Development
             FILES_MATCHING PATTERN "*.h"
             PATTERN "CKRuntimeSnapshot.h" EXCLUDE
+            PATTERN "CKSnapshotCodec.h" EXCLUDE
     )
     if (CK2_ENABLE_RUNTIME_SNAPSHOT)
         install(FILES ${CK2_INCLUDE_DIR}/CKRuntimeSnapshot.h DESTINATION include COMPONENT Development)
