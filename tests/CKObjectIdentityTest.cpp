@@ -235,4 +235,16 @@ TEST_F(CKObjectIdentityTest, AClassListTakesAnotherOrderOfTheSameObjectsOnly) {
     EXPECT_EQ(b, manager->GetObjectsListByClassID(CKCID_GROUP)[0]);
     EXPECT_EQ(a, manager->GetObjectsListByClassID(CKCID_GROUP)[1]);
 }
+TEST_F(CKObjectIdentityTest, DynamicObjectsTakeAnotherOrder) {
+    auto *manager = Context->m_ObjectManager;
+    const CK_ID a = Context->CreateObject(CKCID_OBJECT, nullptr, CK_OBJECTCREATION_DYNAMIC)->GetID();
+    const CK_ID b = Context->CreateObject(CKCID_OBJECT, nullptr, CK_OBJECTCREATION_DYNAMIC)->GetID();
+    XObjectArray ids;
+    ids.PushBack(b); ids.PushBack(b);
+    EXPECT_EQ(CKERR_INVALIDPARAMETER, manager->SetDynamicObjectOrder(ids));
+    ids[1] = a;
+    ASSERT_EQ(CK_OK, manager->SetDynamicObjectOrder(ids));
+    EXPECT_EQ(b, manager->GetDynamicID(0));
+    EXPECT_EQ(a, manager->GetDynamicID(1));
+}
 } // namespace

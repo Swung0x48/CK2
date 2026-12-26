@@ -69,6 +69,9 @@ public:
 
     int GetDynamicIDCount();
     CK_ID GetDynamicID(int index);
+    // The order dynamic objects are listed and destroyed in. Refuses any list
+    // that does not hold the same objects.
+    CKERROR SetDynamicObjectOrder(const XObjectArray &ids);
 
     void DeleteAllDynamicObjects();
 

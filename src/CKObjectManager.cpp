@@ -682,6 +682,13 @@ CK_ID CKObjectManager::GetDynamicID(int index) {
     return m_DynamicObjects[index];
 }
 
+CKERROR CKObjectManager::SetDynamicObjectOrder(const XObjectArray &ids) {
+    if (!IsReordering(m_DynamicObjects, ids))
+        return CKERR_INVALIDPARAMETER;
+    m_DynamicObjects = ids;
+    return CK_OK;
+}
+
 void CKObjectManager::DeleteAllDynamicObjects() {
     m_NeedDeleteAllDynamicObjects = TRUE;
 }
