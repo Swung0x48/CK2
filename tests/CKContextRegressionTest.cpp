@@ -206,6 +206,41 @@ TEST_F(CKRuntimeFixture, ClearAllReactivatesAllInactiveManagers) {
     }
 }
 
+// The detach callback of a behavior may use any other object, whichever of them has the higher id.
+struct BlockDataAccess : CKBehavior {
+    static BehaviorBlockData *Get(CKBehavior *behavior) { return behavior->*(&BlockDataAccess::m_BlockData); }
+};
+
+static CK_ID g_DetachedIds[2];
+static int g_DetachCalls = 0;
+static int g_LiveAtDetach = 0;
+
+static CKERROR CountLiveAtDetach(const CKBehaviorContext &behcontext) {
+    ++g_DetachCalls;
+    for (int i = 0; i < 2; ++i)
+        g_LiveAtDetach += behcontext.Context->GetObject(g_DetachedIds[i]) != nullptr;
+    return CKBR_OK;
+}
+
+TEST_F(CKRuntimeFixture, ClearAllDetachesEveryBehaviorBeforeItDeletesOne) {
+    ASSERT_EQ(CK_OK, context_->ClearAll());
+
+    g_DetachCalls = 0;
+    g_LiveAtDetach = 0;
+    for (int i = 0; i < 2; ++i) {
+        CKBehavior *behavior = static_cast<CKBehavior *>(context_->CreateObject(CKCID_BEHAVIOR));
+        ASSERT_NE(nullptr, behavior);
+        behavior->UseFunction();
+        behavior->SetCallbackFunction(CountLiveAtDetach);
+        BlockDataAccess::Get(behavior)->m_CallbackMask = CKCB_BEHAVIORDETACH;
+        g_DetachedIds[i] = behavior->GetID();
+    }
+
+    ASSERT_EQ(CK_OK, context_->ClearAll());
+    EXPECT_EQ(2, g_DetachCalls);
+    EXPECT_EQ(4, g_LiveAtDetach);
+}
+
 TEST_F(CKRuntimeFixture, RemoveSceneByIndexRejectsInvalidIndices) {
     ASSERT_EQ(CK_OK, context_->ClearAll());
 
