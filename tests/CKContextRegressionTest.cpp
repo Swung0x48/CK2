@@ -25,6 +25,26 @@ protected:
 
 CKContext *CKRuntimeFixture::context_ = nullptr;
 
+TEST_F(CKRuntimeFixture, LocalParameterObjectClearsWidePointerStorage) {
+    CKBehavior *behavior = static_cast<CKBehavior *>(context_->CreateObject(CKCID_BEHAVIOR));
+    ASSERT_NE(nullptr, behavior);
+    CKParameterLocal *param = behavior->CreateLocalParameter(nullptr, CKPGUID_POINTER);
+    ASSERT_NE(nullptr, param);
+    CK_ID words[2] = {1, 1};
+    ASSERT_EQ(CK_OK, param->SetValue(words, sizeof(words)));
+    ASSERT_EQ(CK_OK, behavior->SetLocalParameterObject(0, behavior));
+    EXPECT_EQ(behavior, behavior->GetLocalParameterObject(0));
+    ASSERT_EQ(CK_OK, param->GetValue(words));
+    EXPECT_EQ(behavior->GetID(), words[0]);
+    EXPECT_EQ(0u, words[1]);
+
+    ASSERT_EQ(CK_OK, behavior->SetLocalParameterObject(0, nullptr));
+    ASSERT_EQ(CK_OK, param->GetValue(words));
+    EXPECT_EQ(0u, words[0]);
+    EXPECT_EQ(0u, words[1]);
+    context_->DestroyObject(behavior);
+}
+
 static size_t BoundedStringLength(const char *text, size_t capacity) {
     if (!text) {
         return 0;

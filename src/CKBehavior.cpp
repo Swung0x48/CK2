@@ -1140,7 +1140,15 @@ CKObject *CKBehavior::GetLocalParameterObject(int pos) {
         return nullptr;
 
     CK_ID objID = 0;
-    param->GetValue(&objID);
+    // Pointer parameters may be wider than the object ID.
+    const int size = param->GetDataSize();
+    if (size > (int) sizeof(objID)) {
+        const void *data = param->GetReadDataPtr();
+        if (data)
+            memcpy(&objID, data, sizeof(objID));
+    } else {
+        param->GetValue(&objID);
+    }
     return m_Context->GetObject(objID);
 }
 
@@ -1152,7 +1160,17 @@ CKERROR CKBehavior::SetLocalParameterObject(int pos, CKObject *obj) {
     CK_ID objID = 0;
     if (obj)
         objID = obj->GetID();
-    param->SetValue(&objID);
+    const int size = param->GetDataSize();
+    if (size > (int) sizeof(objID)) {
+        // Clear the entire pointer slot when detaching a behavior.
+        CKBYTE *data = static_cast<CKBYTE *>(param->GetWriteDataPtr());
+        if (data) {
+            memcpy(data, &objID, sizeof(objID));
+            memset(data + sizeof(objID), 0, size - sizeof(objID));
+        }
+    } else {
+        param->SetValue(&objID);
+    }
     return CK_OK;
 }
 
