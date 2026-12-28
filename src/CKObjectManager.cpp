@@ -163,17 +163,19 @@ CKERROR CKObjectManager::ClearAllObjects() {
     m_FreeObjectIDs.Clear();
     m_DynamicObjects.Clear();
 
-    // First pass: Delete non-protected behaviors with notification
+    // First pass: Delete non-protected behaviors with notification. All are notified before the first is
+    // deleted: a callback may use any object (to deactivate an entity with its scripts, for example).
+    XObjectArray behaviors;
     for (CK_ID id = static_cast<CK_ID>(m_ObjectCount); id > 0; --id) {
-        if (!objectsToKeep.IsSet(id)) {
-            CKObject *obj = m_ObjectSlots[id].Object;
-            if (obj && CKIsChildClassOf(obj, CKCID_BEHAVIOR)) {
-                CKBehavior *beh = (CKBehavior *) obj;
-                beh->CallCallbackFunction(CKM_BEHAVIORDETACH);
-                delete beh;
-                m_ObjectSlots[id] = {};
-            }
+        CKObject *obj = m_ObjectSlots[id].Object;
+        if (obj && !objectsToKeep.IsSet(id) && CKIsChildClassOf(obj, CKCID_BEHAVIOR)) {
+            behaviors.PushBack(id);
+            ((CKBehavior *) obj)->CallCallbackFunction(CKM_BEHAVIORDETACH);
         }
+    }
+    for (int i = 0; i < behaviors.Size(); ++i) {
+        delete m_ObjectSlots[behaviors[i]].Object;
+        m_ObjectSlots[behaviors[i]] = {};
     }
 
     // Second pass: Delete remaining non-protected objects
