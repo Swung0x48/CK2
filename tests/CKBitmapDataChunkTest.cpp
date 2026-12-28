@@ -125,6 +125,41 @@ protected:
     void MakePixels(CKBitmapData &b,int n=1){for(int i=0;i<n;++i){ASSERT_TRUE(b.CreateImage(2,2,32,i));for(int p=0;p<4;++p)ASSERT_TRUE(b.SetPixel(p%2,p/2,Pixels[p],i));}}
     void ExpectPixels(CKBitmapData &b,int slot=0){for(int p=0;p<4;++p)EXPECT_EQ(Pixels[p],b.GetPixel(p%2,p/2,slot));}
 };
+TEST_F(CKBitmapDataChunkTest, SlotNamesWithoutImagePayloads) {
+    BitmapWire w;
+    w.Id(Ids[1]); w.Int(1); w.Int(2); w.Int(2); w.Int(32); w.Reader();
+    w.Id(Ids[3]); w.Int(1); w.String("texture.qch");
+    CKStateChunk chunk(CKCID_TEXTURE, nullptr);
+    w.Load(chunk);
+    CKBitmapData bitmap;
+    ASSERT_TRUE(Context->GetLoadBitmapData());
+    MakePixels(bitmap);
+    Context->SetLoadBitmapData(FALSE);
+    EXPECT_TRUE(Context->GetLoadSoundData());
+    ASSERT_TRUE(bitmap.ReadFromChunk(&chunk, Context, nullptr, Ids));
+    EXPECT_EQ(1, bitmap.GetSlotCount());
+    EXPECT_STREQ("texture.qch", bitmap.GetSlotFileName(0));
+    EXPECT_LT(bitmap.GetWidth(), 1);
+    EXPECT_EQ(nullptr, bitmap.LockSurfacePtr(0));
+    EXPECT_EQ(0, Probe.Reads);
+    EXPECT_EQ(0, Probe.FileReads);
+
+    Context->SetLoadBitmapData(TRUE);
+    ASSERT_TRUE(bitmap.ReadFromChunk(&chunk, Context, nullptr, Ids));
+    EXPECT_EQ(1, Probe.Reads);
+    ExpectPixels(bitmap);
+}
+
+TEST_F(CKBitmapDataChunkTest, RejectsImpossibleSlotCountWhenSkippingImages) {
+    BitmapWire w;
+    w.Id(Ids[3]); w.Int(2);
+    CKStateChunk chunk(CKCID_TEXTURE, nullptr);
+    w.Load(chunk);
+    CKBitmapData bitmap;
+    Context->SetLoadBitmapData(FALSE);
+    EXPECT_FALSE(bitmap.ReadFromChunk(&chunk, Context, nullptr, Ids));
+}
+
 TEST_F(CKBitmapDataChunkTest, DefaultsInitializeAllBitmapAndSavingState){
     CKBitmapData b;EXPECT_EQ(nullptr,b.m_MovieInfo);EXPECT_EQ(0,b.m_Slots.Size());EXPECT_EQ(-1,b.m_Width);EXPECT_EQ(-1,b.m_Height);EXPECT_EQ(0,b.m_CurrentSlot);EXPECT_EQ(0,b.m_PickThreshold);EXPECT_EQ(CKBITMAPDATA_INVALID,b.m_BitmapFlags);EXPECT_EQ(0u,b.m_TransColor);EXPECT_EQ(nullptr,b.GetSaveFormat());EXPECT_EQ(CKTEXTURE_USEGLOBAL,b.GetSaveOptions());
 }

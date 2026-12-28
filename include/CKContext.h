@@ -186,6 +186,14 @@ public:
 
     //----------------------------------------------------------------
     // File Save/Load Options
+    // These options apply to subsequent bitmap chunk reads and wave
+    // recreation. Disable them to keep slot names without decoding images
+    // or opening movies, or to use a silent source without a sound reader.
+    void SetLoadBitmapData(CKBOOL load) { m_LoadBitmapData = load; }
+    CKBOOL GetLoadBitmapData() const { return m_LoadBitmapData; }
+    void SetLoadSoundData(CKBOOL load) { m_LoadSoundData = load; }
+    CKBOOL GetLoadSoundData() const { return m_LoadSoundData; }
+
     void SetCompressionLevel(int level);
     int GetCompressionLevel();
 
@@ -357,6 +365,8 @@ public:
     XObjectArray m_CopyObjects;
     XObjectPointerArray m_ObjectsUnused;
     CKDWORD m_RandomState;
+    CKBOOL m_LoadBitmapData = TRUE;
+    CKBOOL m_LoadSoundData = TRUE;
 };
 
 #endif // CKCONTEXT_H
