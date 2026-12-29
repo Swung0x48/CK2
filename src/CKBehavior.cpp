@@ -18,6 +18,8 @@
 #include "CKDebugContext.h"
 #include "CKProfileTimer.h"
 
+#include <algorithm>
+
 #if defined(_MSC_VER)
 #include <excpt.h>
 #endif
@@ -1321,6 +1323,19 @@ CKERROR CKBehavior::MoveSubBehavior(int src, int dst) {
         children[pos] = children[pos - 1];
     children[dst] = child;
     return CK_OK;
+}
+
+CKBOOL CKBehavior::SetSubBehaviorOrder(CKBehavior *const *order, int count) {
+    if (!m_GraphData || count != m_GraphData->m_SubBehaviors.Size())
+        return FALSE;
+    if (!count)
+        return TRUE;
+
+    XObjectPointerArray &children = m_GraphData->m_SubBehaviors;
+    if (!order || !std::is_permutation(order, order + count, children.Begin()))
+        return FALSE;
+    std::copy(order, order + count, children.Begin());
+    return TRUE;
 }
 
 CKERROR CKBehavior::AddSubBehaviorLink(CKBehaviorLink *cbkl) {

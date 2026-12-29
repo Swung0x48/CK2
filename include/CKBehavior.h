@@ -345,6 +345,10 @@ public:
     // ownership changes or allocation. Invalid positions leave the graph unchanged.
     DLL_EXPORT CKERROR MoveSubBehavior(int src, int dst);
 
+    // Restore an exact execution order without sorting or changing priorities.
+    // The array must be a permutation of all current children. No change on failure.
+    DLL_EXPORT CKBOOL SetSubBehaviorOrder(CKBehavior *const *order, int count);
+
     //----------------------------------------------------------------
     // Run Time Graph : Links between sub behaviors
     DLL_EXPORT CKERROR AddSubBehaviorLink(CKBehaviorLink *cbkl);

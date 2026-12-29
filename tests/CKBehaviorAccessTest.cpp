@@ -95,6 +95,33 @@ TEST_F(CKBehaviorAccessTest, ChildMovesPreservePriorityOwnershipAndExecutionOrde
     EXPECT_EQ(CKERR_INVALIDPARAMETER, first->MoveSubBehavior(0, 0));
 }
 
+TEST_F(CKBehaviorAccessTest, RestoreChildOrderValidatesBeforeWriting) {
+    CKBehavior *graph = Graph(), *a = Node(10), *b = Node();
+    ASSERT_TRUE(graph->SetSubBehaviorOrder(nullptr, 0));
+    ASSERT_EQ(CK_OK, graph->AddSubBehavior(a));
+    ASSERT_EQ(CK_OK, graph->AddSubBehavior(b));
+    CKBehavior *order[] = {b, b};
+    EXPECT_FALSE(graph->SetSubBehaviorOrder(order, 2));
+    order[1] = Node();
+    EXPECT_FALSE(graph->SetSubBehaviorOrder(order, 2));
+    EXPECT_FALSE(graph->SetSubBehaviorOrder(nullptr, 2));
+    EXPECT_FALSE(graph->SetSubBehaviorOrder(order, 1));
+    EXPECT_EQ(a, graph->GetSubBehavior(0));
+    EXPECT_EQ(b, graph->GetSubBehavior(1));
+
+    order[1] = a;
+    ASSERT_TRUE(graph->SetSubBehaviorOrder(order, 2));
+    EXPECT_EQ(graph, a->GetParent());
+    EXPECT_EQ(10, a->GetPriority());
+    b->Activate();
+    a->Activate();
+    graph->Activate();
+    graph->Execute(.016f);
+    ASSERT_EQ(2u, executions.Size());
+    EXPECT_EQ(b->GetID(), executions[0]);
+    EXPECT_EQ(a->GetID(), executions[1]);
+}
+
 TEST_F(CKBehaviorAccessTest, LinkEnumerationAndMovesKeepEndpointsAndMembership) {
     CKBehavior *graph = Graph();
     CKBehaviorIO *source = graph->CreateInput("source");
