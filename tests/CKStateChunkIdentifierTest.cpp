@@ -196,3 +196,35 @@ TEST(CKStateChunkIdentifierTest, ZeroIdentifierIsAnActualHeaderNotTheLinkTermina
     EXPECT_EQ(5, chunk.GetCurrentPos());
     EXPECT_EQ(27, chunk.ReadInt());
 }
+
+TEST(CKStateChunkIdentifierTest, TruncatedHeaderLeavesCursorUnchanged) {
+    CKStateChunk chunk(CKCID_OBJECT, nullptr);
+    chunk.StartWrite();
+    chunk.WriteDword(IdentifierA);
+    chunk.CloseChunk();
+    EXPECT_FALSE(chunk.SeekIdentifier(IdentifierA));
+    EXPECT_EQ(-1, chunk.SeekIdentifierAndReturnSize(IdentifierA));
+    chunk.StartRead();
+    EXPECT_EQ(0u, chunk.ReadIdentifier());
+    EXPECT_EQ(0, chunk.GetCurrentPos());
+}
+
+TEST(CKStateChunkIdentifierTest, RejectsBrokenLinksWithoutMovingTheReader) {
+    // B points backwards, to itself, into its header, or beyond the last complete header.
+    const CKDWORD offsets[] = {1, 3, 4, 5, 6, 0xffffffffu};
+    for (unsigned i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
+        SCOPED_TRACE(offsets[i]);
+        CKDWORD wire[] = {IdentifierA, 3, 91, IdentifierB, offsets[i], 92};
+        CKStateChunk chunk(CKCID_OBJECT, nullptr);
+        chunk.StartWrite();
+        chunk.WriteBufferNoSize_LEndian(sizeof(wire), wire);
+        chunk.CloseChunk();
+        ASSERT_EQ(4, chunk.SeekIdentifierAndReturnSize(IdentifierA));
+        EXPECT_FALSE(chunk.SeekIdentifier(IdentifierB));
+        EXPECT_FALSE(chunk.SeekIdentifier(MissingIdentifier));
+        EXPECT_EQ(-1, chunk.SeekIdentifierAndReturnSize(IdentifierB));
+        EXPECT_EQ(-1, chunk.SeekIdentifierAndReturnSize(MissingIdentifier));
+        EXPECT_EQ(2, chunk.GetCurrentPos());
+        EXPECT_EQ(91, chunk.ReadInt());
+    }
+}

@@ -237,76 +237,81 @@ void CKStateChunk::WriteIdentifier(CKDWORD id) {
     m_Data[m_ChunkParser->CurrentPos++] = 0;
 }
 
+// Offsets are absolute DWORD positions. Zero terminates the chain.
+static int NextIdentifierPosition(const int *data, int size, int pos) {
+    const int next = data[pos + 1];
+    if (next && (next < pos + 2 || next > size - 2))
+        return -1;
+    return next;
+}
+
 CKDWORD CKStateChunk::ReadIdentifier() {
-    if (!m_ChunkParser || m_ChunkParser->CurrentPos >= m_ChunkSize)
+    if (!m_Data || !m_ChunkParser || m_ChunkSize < 2)
         return 0;
-    m_ChunkParser->PrevIdentifierPos = m_ChunkParser->CurrentPos;
-    m_ChunkParser->CurrentPos += 2;
-    return m_Data[m_ChunkParser->CurrentPos - 2];
+    const int pos = m_ChunkParser->CurrentPos;
+    if (pos < 0 || pos > m_ChunkSize - 2)
+        return 0;
+    m_ChunkParser->PrevIdentifierPos = pos;
+    m_ChunkParser->CurrentPos = pos + 2;
+    return m_Data[pos];
 }
 
 CKBOOL CKStateChunk::SeekIdentifier(CKDWORD identifier) {
-    if (!m_Data || m_ChunkSize == 0)
+    if (!m_Data || m_ChunkSize < 2)
+        return FALSE;
+    if (!m_ChunkParser)
+        StartRead();
+
+    const int previous = m_ChunkParser->PrevIdentifierPos;
+    if (previous < 0 || previous > m_ChunkSize - 2)
+        return FALSE;
+    const int start = NextIdentifierPosition(m_Data, m_ChunkSize, previous);
+    if (start < 0)
         return FALSE;
 
-    if (!m_ChunkParser) {
-        m_ChunkParser = new ChunkParser;
-        m_ChunkParser->DataSize = m_ChunkSize;
-    }
-
-    int startPos = m_Data[m_ChunkParser->PrevIdentifierPos + 1];
-    int currentPos = startPos;
-
-    // Phase 1: Search from startPos to the end of the list
-    if (currentPos != 0) {
-        while (m_Data[currentPos] != identifier) {
-            currentPos = m_Data[currentPos + 1];
-            if (currentPos == 0)
+    // Look after the previous identifier first, then wrap once.
+    for (int pass = 0; pass < 2; ++pass) {
+        const int end = pass ? start : m_ChunkSize;
+        int pos = pass ? 0 : start;
+        while (pos < end) {
+            const int next = NextIdentifierPosition(m_Data, m_ChunkSize, pos);
+            if (next < 0)
+                return FALSE;
+            if ((CKDWORD)m_Data[pos] == identifier) {
+                m_ChunkParser->PrevIdentifierPos = pos;
+                m_ChunkParser->CurrentPos = pos + 2;
+                return TRUE;
+            }
+            if (!next)
                 break;
-        }
-
-        if (currentPos != 0) {
-            m_ChunkParser->PrevIdentifierPos = currentPos;
-            m_ChunkParser->CurrentPos = currentPos + 2;
-            return TRUE;
+            pos = next;
         }
     }
-
-    // Phase 2: Search from the beginning of the list to startPos
-    currentPos = 0;
-    while (m_Data[currentPos] != identifier) {
-        currentPos = m_Data[currentPos + 1];
-        if (currentPos == startPos)
-            return FALSE;
-    }
-
-    m_ChunkParser->PrevIdentifierPos = currentPos;
-    m_ChunkParser->CurrentPos = currentPos + 2;
-
-    return TRUE;
+    return FALSE;
 }
 
 int CKStateChunk::SeekIdentifierAndReturnSize(CKDWORD identifier) {
-    if (!m_Data || m_ChunkSize == 0)
+    if (!m_Data || m_ChunkSize < 2)
         return -1;
+    if (!m_ChunkParser)
+        StartRead();
 
-    if (!m_ChunkParser) {
-        m_ChunkParser = new ChunkParser;
-        m_ChunkParser->DataSize = m_ChunkSize;
-    }
-
-    int i = 0;
-    while (m_Data[i] != identifier) {
-        i = m_Data[i + 1];
-        if (i == 0)
+    int pos = 0;
+    do {
+        const int next = NextIdentifierPosition(m_Data, m_ChunkSize, pos);
+        if (next < 0)
             return -1;
-    }
-    m_ChunkParser->PrevIdentifierPos = i;
-    int j = m_Data[i + 1];
-    if (j == 0)
-        j = m_ChunkSize;
-    m_ChunkParser->CurrentPos = i + 2;
-    return (j - i - 2) * sizeof(int);
+        if ((CKDWORD)m_Data[pos] == identifier) {
+            const int words = (next ? next : m_ChunkSize) - pos - 2;
+            if (words > INT_MAX / (int)sizeof(int))
+                return -1;
+            m_ChunkParser->PrevIdentifierPos = pos;
+            m_ChunkParser->CurrentPos = pos + 2;
+            return words * sizeof(int);
+        }
+        pos = next;
+    } while (pos);
+    return -1;
 }
 
 void CKStateChunk::Skip(int DwordCount) {
