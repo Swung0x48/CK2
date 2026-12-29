@@ -3,7 +3,6 @@
 #include <cstring>
 
 #include "CKAll.h"
-#include "CKNewObjects.h"
 
 class CKRuntimeFixture : public ::testing::Test {
 protected:
@@ -26,40 +25,32 @@ protected:
 
 CKContext *CKRuntimeFixture::context_ = nullptr;
 
-TEST_F(CKRuntimeFixture, NewObjectsFollowRegistrationAcrossDeletionAndIdReuse) {
-    CKNewObjects cursor(CKCID_BEHAVIOR);
-    cursor.Each(context_, [](CKObject *) {});
-    CKNewObjects second = cursor;
-    CKObject *first = context_->CreateObject(CKCID_BEHAVIOR);
-    CKObject *last = context_->CreateObject(CKCID_BEHAVIOR);
+TEST_F(CKRuntimeFixture, ObjectTableGrowthPreservesLifetimesAcrossIdReuse) {
+    CKObject *first = context_->CreateObject(CKCID_BEOBJECT);
     ASSERT_NE(nullptr, first);
-    ASSERT_NE(nullptr, last);
-    ASSERT_NE(nullptr, context_->CreateObject(CKCID_GROUP));
-
-    XArray<CK_ID> found;
-    auto record = [&](CKObject *object) { found.PushBack(object->GetID()); };
-    cursor.Each(context_, record);
-    cursor.Each(context_, record);
-    ASSERT_EQ(2, found.Size());
-    EXPECT_EQ(first->GetID(), found[0]);
-    EXPECT_EQ(last->GetID(), found[1]);
-
     const CK_ID id = first->GetID();
+    const CKQWORD lifetime = context_->GetObjectHandle(id).Lifetime;
+    ASSERT_NE(0u, lifetime);
+
+    CKObject *last = first;
+    for (int i = 0; i < 1001; ++i) {
+        last = context_->CreateObject(CKCID_BEOBJECT);
+        ASSERT_NE(nullptr, last);
+    }
+    ASSERT_GT(last->GetID(), 1000u);
+    EXPECT_EQ(first, context_->GetObject(id));
+    EXPECT_EQ(lifetime, context_->GetObjectHandle(id).Lifetime);
+    const CK_ID lastId = last->GetID();
+    const CKQWORD lastLifetime = context_->GetObjectHandle(lastId).Lifetime;
+
     first->ModifyObjectFlags(CK_OBJECT_FREEID, 0);
     ASSERT_EQ(CK_OK, context_->DestroyObject(first));
-    CKObject *replacement = context_->CreateObject(CKCID_BEHAVIOR);
+    CKObject *replacement = context_->CreateObject(CKCID_BEOBJECT);
     ASSERT_NE(nullptr, replacement);
-    ASSERT_EQ(id, replacement->GetID());
-    EXPECT_TRUE(CKNewObjects::IsInOrder(context_, CKCID_BEHAVIOR));
-    found.Clear();
-    cursor.Each(context_, record);
-    ASSERT_EQ(1, found.Size());
-    EXPECT_EQ(id, found[0]);
-    found.Clear();
-    second.Each(context_, record);
-    ASSERT_EQ(2, found.Size());
-    EXPECT_EQ(last->GetID(), found[0]);
-    EXPECT_EQ(id, found[1]);
+    EXPECT_EQ(id, replacement->GetID());
+    EXPECT_GT(context_->GetObjectHandle(id).Lifetime, lastLifetime);
+    EXPECT_EQ(last, context_->GetObject(lastId));
+    context_->ClearAll();
 }
 
 TEST_F(CKRuntimeFixture, LocalParameterObjectClearsWidePointerStorage) {

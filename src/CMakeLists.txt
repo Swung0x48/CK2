@@ -6,7 +6,6 @@ set(CK2_PUBLIC_HEADERS
         ${CK2_INCLUDE_DIR}/CKGlobals.h
         ${CK2_INCLUDE_DIR}/CKBaseManager.h
         ${CK2_INCLUDE_DIR}/CKContext.h
-        ${CK2_INCLUDE_DIR}/CKNewObjects.h
         ${CK2_INCLUDE_DIR}/CKInterfaceObjectManager.h
 
         # Managers
