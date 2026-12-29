@@ -897,6 +897,10 @@ add_test(NAME CKObjectBehaviorDifferentialTest COMMAND ${CMAKE_COMMAND}
         -DFIXTURES=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/object-identity
         -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CKObjectBehaviorDifferentialTest.cmake)
+if (WIN32)
+    set_tests_properties(CKObjectBehaviorDifferentialTest PROPERTIES ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:$<TARGET_FILE_DIR:CK2>;PATH=path_list_prepend:$<TARGET_FILE_DIR:VxMath>")
+endif ()
 
 add_ck2_test(CKObjectIdentityTest SOURCES CKObjectIdentityTest.cpp DEPENDENCIES CK2 VxMath)
 
