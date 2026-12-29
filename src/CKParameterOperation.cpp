@@ -5,7 +5,6 @@
 #include "CKParameterIn.h"
 #include "CKParameterOut.h"
 #include "CKParameterManager.h"
-#include "CKProfileTimer.h"
 
 CK_ID CKParameterOperation::m_ClassID = CKCID_PARAMETEROPERATION;
 
@@ -30,7 +29,7 @@ CKERROR CKParameterOperation::DoOperation() {
         return CKERR_NOTINITIALIZED;
     }
 
-    CKProfileTimer profiler(m_Context && m_Context->m_ProfilingEnabled);
+    VxTimeProfiler profiler;
 
     if (m_HasOperationFunction) {
         m_OperationFunction(m_Context, m_Out, m_In2, m_In1);

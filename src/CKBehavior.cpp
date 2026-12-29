@@ -16,7 +16,6 @@
 #include "CKStateChunk.h"
 #include "CKDependencies.h"
 #include "CKDebugContext.h"
-#include "CKProfileTimer.h"
 
 #if defined(_MSC_VER)
 #include <excpt.h>
@@ -346,7 +345,7 @@ CKBOOL CKBehavior::IsActive() {
 int CKBehavior::Execute(float delta) {
     int retVal = 0;
 
-    CKProfileTimer profiler(m_Context->m_ProfilingEnabled);
+    VxTimeProfiler profiler;
 
     CKBehaviorManager *behaviorManager = m_Context->GetBehaviorManager();
     behaviorManager->m_CurrentBehavior = this;
@@ -2439,7 +2438,7 @@ void CKBehavior::ExecuteStepStart() {
 
     ++m_Context->m_Stats.BehaviorsExecuted;
 
-    CKProfileTimer profiler(m_Context->m_ProfilingEnabled);
+    VxTimeProfiler profiler;
 
     if (!IsUsingFunction()) {
         CheckIOsActivation();
