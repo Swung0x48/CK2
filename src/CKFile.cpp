@@ -272,104 +272,11 @@ CKDWORD GetCurrentFileVersion() {
     return CurrentFileVersion;
 }
 
-// `rest` is what follows Part0 in the file, `size` how much of it the checksum covers.
-static CKDWORD ComputeFileCRC(CKFileHeaderPart0 part0, const char *rest, int size) {
-    part0.Crc = 0;
-    return CKComputeDataCRC(rest, size, CKComputeDataCRC((const char *) &part0, sizeof(part0)));
-}
-
-// Whether a file is read in its unpacked form: of what a CKFile reads, only that belongs to the parser.
-static CKBOOL IsUnpackedForm(CKBufferParser *parser) {
-    return parser->IsValid();
-}
-
-// The unpacked form of a file (CKUnpackedFiles), or null for one that has none or is damaged: reading it says why.
-static char *CreateUnpackedForm(const char *file, int fileSize, int &formSize) {
-    CKFileHeader header;
-    if (fileSize < (int) sizeof(header) || memcmp(file, "Nemo", 4) != 0)
-        return nullptr;
-    memcpy(&header, file, sizeof(header));
-    if (header.Part0.FileVersion2 != 0 || header.Part0.FileVersion < 8 || header.Part0.FileVersion >= 10)
-        return nullptr;
-
-    const CKDWORD room = fileSize - (int) sizeof(header);
-    const CKDWORD hdr1Size = header.Part0.Hdr1PackSize, dataSize = header.Part1.DataPackSize;
-    if (hdr1Size > room || dataSize > room - hdr1Size)
-        return nullptr;
-    const CKDWORD tailSize = room - hdr1Size - dataSize;
-    const unsigned long long size = (unsigned long long) sizeof(header) + header.Part1.Hdr1UnPackSize +
-        header.Part1.DataUnPackSize + tailSize;
-    if (size > INT_MAX || ComputeFileCRC(header.Part0, file + sizeof(header.Part0),
-                                         sizeof(header.Part1) + hdr1Size + dataSize) != header.Part0.Crc)
-        return nullptr;
-
-    char *form = new char[(size_t) size];
-    char *to = form;
-    const char *from = file;
-    const auto copy = [&](CKDWORD bytes) {
-        memcpy(to, from, bytes);
-        to += bytes;
-        from += bytes;
-    };
-    const auto unpack = [&](CKDWORD packSize, CKDWORD unpackSize) {
-        char *unpacked = CKUnPackData((int) unpackSize, from, (int) packSize);
-        if (!unpacked)
-            return false;
-        memcpy(to, unpacked, unpackSize);
-        delete[] unpacked;
-        to += unpackSize;
-        from += packSize;
-        return true;
-    };
-
-    // As ReadFileHeaders and ReadFileData tell what is packed.
-    copy(sizeof(header));
-    CKBOOL whole = TRUE;
-    if (hdr1Size == header.Part1.Hdr1UnPackSize)
-        copy(hdr1Size);
-    else
-        whole = unpack(hdr1Size, header.Part1.Hdr1UnPackSize);
-    const CKBOOL packed = (header.Part0.FileWriteMode & (CKFILE_CHUNKCOMPRESSED_OLD | CKFILE_WHOLECOMPRESSED)) != 0;
-    if (whole && !(packed && unpack(dataSize, header.Part1.DataUnPackSize))) {
-        whole = dataSize == header.Part1.DataUnPackSize;
-        if (whole)
-            copy(dataSize);
-    }
-    if (!whole) {
-        delete[] form;
-        return nullptr;
-    }
-    copy(tailSize);
-    formSize = (int) size;
-    return form;
-}
-
 CKERROR CKFile::OpenFile(CKSTRING filename, CK_LOAD_FLAGS Flags) {
     ClearData();
 
     if (!filename) {
         return CKERR_INVALIDPARAMETER;
-    }
-
-    CKUnpackedFiles *store = m_Context->GetPathManager()->GetUnpackedFiles();
-    int formSize = 0;
-    char *form = store ? store->Load(filename, formSize) : nullptr;
-    if (!form && store) {
-        VxMemoryMappedFile file(filename);
-        if (file.GetErrorType() == CK_OK && file.GetFileSize() <= static_cast<size_t>(INT_MAX)) {
-            const char *base = static_cast<const char *>(file.GetBase());
-            const int fileSize = static_cast<int>(file.GetFileSize());
-            form = CreateUnpackedForm(base, fileSize, formSize);
-            if (form)
-                store->Keep(filename, base, fileSize, form, formSize);
-        }
-    }
-    if (form) {
-        m_FileName = CKStrdup(filename);
-        m_Context->SetLastCmoLoaded(filename);
-        m_Parser = new CKBufferParser(form, formSize);
-        m_Parser->m_Valid = TRUE; // deletes the form, and by this it is told from a file
-        return StartReading(Flags);
     }
 
     m_FileName = CKStrdup(filename);
@@ -428,10 +335,6 @@ CKERROR CKFile::OpenMemory(void *MemoryBuffer, int BufferSize, CK_LOAD_FLAGS Fla
         return CKERR_INVALIDPARAMETER;
     }
 
-    return StartReading(Flags);
-}
-
-CKERROR CKFile::StartReading(CK_LOAD_FLAGS Flags) {
     WarningForOlderVersion = FALSE;
     m_Flags = Flags;
     m_ReadFileDataDone = FALSE;
@@ -610,24 +513,28 @@ CKERROR CKFile::ReadFileHeaders(CKBufferParser **ParserPtr) {
     m_FileInfo.DataUnPackSize = header.Part1.DataUnPackSize;
     m_FileInfo.Crc = header.Part0.Crc;
 
-    const CKBOOL unpackedForm = IsUnpackedForm(parser);
-    const CKDWORD hdr1Size = unpackedForm ? m_FileInfo.Hdr1UnPackSize : m_FileInfo.Hdr1PackSize;
     if (header.Part0.FileVersion >= 8) {
         const int remaining = parser->Size() - parser->CursorPos();
-        const CKDWORD dataSize = unpackedForm ? m_FileInfo.DataUnPackSize : m_FileInfo.DataPackSize;
-        if (hdr1Size > static_cast<CKDWORD>(remaining) ||
-            dataSize > static_cast<CKDWORD>(remaining) - hdr1Size ||
+        if (m_FileInfo.Hdr1PackSize > static_cast<CKDWORD>(remaining) ||
+            m_FileInfo.DataPackSize > static_cast<CKDWORD>(remaining) - m_FileInfo.Hdr1PackSize ||
             m_FileInfo.Hdr1UnPackSize > INT_MAX || m_FileInfo.DataUnPackSize > INT_MAX)
             return CKERR_INVALIDFILE;
-        if (unpackedForm) { // the checksum was of the packed parts, and so was the size
-            m_FileInfo.FileSize = parser->Size() - (hdr1Size - m_FileInfo.Hdr1PackSize) - (dataSize - m_FileInfo.DataPackSize);
-        } else if (ComputeFileCRC(header.Part0, parser->m_Buffer + sizeof(CKFileHeaderPart0),
-                                  sizeof(CKFileHeaderPart1) + hdr1Size + dataSize) != m_FileInfo.Crc) {
+        header.Part0.Crc = 0;
+        CKDWORD crc = CKComputeDataCRC((char *) (&header.Part0), sizeof(CKFileHeaderPart0), 0);
+        int prev = parser->CursorPos();
+        parser->Seek(sizeof(CKFileHeaderPart0));
+        crc = parser->ComputeCRC(sizeof(CKFileHeaderPart1), crc);
+        parser->Skip(sizeof(CKFileHeaderPart1));
+        crc = parser->ComputeCRC(m_FileInfo.Hdr1PackSize, crc);
+        parser->Skip(m_FileInfo.Hdr1PackSize);
+        crc = parser->ComputeCRC(m_FileInfo.DataPackSize, crc);
+        parser->Seek(prev);
+        if (crc != m_FileInfo.Crc) {
             m_Context->OutputToConsole("Crc Error in m_File");
             return CKERR_FILECRCERROR;
         }
 
-        if (hdr1Size != m_FileInfo.Hdr1UnPackSize) {
+        if (m_FileInfo.Hdr1PackSize != m_FileInfo.Hdr1UnPackSize) {
             CKBufferParser *unpacked = parser->UnPack(m_FileInfo.Hdr1UnPackSize, m_FileInfo.Hdr1PackSize);
             if (!unpacked) {
                 m_Context->OutputToConsole("Error unpacking header chunk.");
@@ -638,7 +545,7 @@ CKERROR CKFile::ReadFileHeaders(CKBufferParser **ParserPtr) {
             }
             parser = unpacked;
         } else {
-            parser = new CKBufferParser(parser->m_Buffer + parser->CursorPos(), hdr1Size);
+            parser = new CKBufferParser(parser->m_Buffer + parser->CursorPos(), m_FileInfo.Hdr1PackSize);
         }
     }
 
@@ -736,7 +643,7 @@ CKERROR CKFile::ReadFileHeaders(CKBufferParser **ParserPtr) {
     if (parser != *ParserPtr) {
         delete parser;
         parser = *ParserPtr;
-        parser->Skip(hdr1Size);
+        parser->Skip(m_FileInfo.Hdr1PackSize);
     }
 
     CurrentFileVersion = header.Part0.FileVersion;
@@ -807,8 +714,7 @@ CKERROR CKFile::ReadFileHeaders(CKBufferParser **ParserPtr) {
 CKERROR CKFile::ReadFileData(CKBufferParser **ParserPtr) {
     CKBufferParser *parser = *ParserPtr;
 
-    const CKBOOL unpackedForm = IsUnpackedForm(parser);
-    if (!unpackedForm && (m_FileInfo.FileWriteMode & (CKFILE_CHUNKCOMPRESSED_OLD | CKFILE_WHOLECOMPRESSED)) != 0) {
+    if ((m_FileInfo.FileWriteMode & (CKFILE_CHUNKCOMPRESSED_OLD | CKFILE_WHOLECOMPRESSED)) != 0) {
         CKBufferParser *unpacked = parser->UnPack(m_FileInfo.DataUnPackSize, m_FileInfo.DataPackSize);
         if (unpacked) {
             parser = unpacked;
@@ -819,11 +725,10 @@ CKERROR CKFile::ReadFileData(CKBufferParser **ParserPtr) {
         }
     }
     if (parser == *ParserPtr && m_FileInfo.FileVersion >= 5) {
-        const CKDWORD dataSize = unpackedForm ? m_FileInfo.DataUnPackSize : m_FileInfo.DataPackSize;
-        if (dataSize > static_cast<CKDWORD>(parser->Size() - parser->CursorPos()))
+        if (m_FileInfo.DataPackSize > static_cast<CKDWORD>(parser->Size() - parser->CursorPos()))
             return CKERR_INVALIDFILE;
-        parser = new CKBufferParser(parser->m_Buffer + parser->CursorPos(), dataSize);
-        (*ParserPtr)->Skip(dataSize);
+        parser = new CKBufferParser(parser->m_Buffer + parser->CursorPos(), m_FileInfo.DataPackSize);
+        (*ParserPtr)->Skip(m_FileInfo.DataPackSize);
     }
 
     if (m_FileInfo.FileVersion < 8) {

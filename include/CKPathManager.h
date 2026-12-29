@@ -119,11 +119,6 @@ public:
     // Converts '' characters to '%20'
     DLL_EXPORT void AddEscapedSpace(XString &str);
 
-    // Files that OpenFile of a CKFile takes unpacked from a store of the host's (CKFile.h). The store stays the host's
-    // and outlives its use here; NULL, as at the start: every file is unpacked and checked.
-    void SetUnpackedFiles(class CKUnpackedFiles *files) { m_UnpackedFiles = files; }
-    CKUnpackedFiles *GetUnpackedFiles() const { return m_UnpackedFiles; }
-
     // Virtools temporary storage folder...
     DLL_EXPORT XString GetVirtoolsTemporaryFolder();
 #ifdef __ANDROID__
@@ -151,7 +146,6 @@ protected:
     XString m_WorkingDirectory;
     XString m_SaveRoot;
 #endif
-    CKUnpackedFiles *m_UnpackedFiles;
 };
 
 #endif // CKPATHMANAGER_H
