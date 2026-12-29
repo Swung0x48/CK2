@@ -1333,12 +1333,7 @@ CKERROR CKBehavior::AddSubBehaviorLink(CKBehaviorLink *cbkl) {
 CKBehaviorLink *CKBehavior::RemoveSubBehaviorLink(CKBehaviorLink *cbkl) {
     if (!m_GraphData)
         return nullptr;
-    if (!m_GraphData->m_SubBehaviorLinks.Remove(cbkl))
-        return nullptr;
-    m_GraphData->m_Links.Remove(cbkl);
-    if (cbkl->HasOldFlag(CKBL_OLD_IN_DELAYED_LIST))
-        cbkl->SetOldFlag(CKBL_OLD_REMOVED_WHILE_DELAYED);
-    return cbkl;
+    return RemoveSubBehaviorLink(m_GraphData->m_SubBehaviorLinks.GetPosition(cbkl));
 }
 
 CKBehaviorLink *CKBehavior::RemoveSubBehaviorLink(int pos) {
