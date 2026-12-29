@@ -150,6 +150,25 @@ TEST_F(CKBitmapDataChunkTest, SlotNamesWithoutImagePayloads) {
     ExpectPixels(bitmap);
 }
 
+TEST_F(CKBitmapDataChunkTest, SkippingImagesReleasesAnExistingMovieWithoutReopeningIt) {
+    BitmapWire w;
+    w.Id(Ids[0]); w.String("movie.qmv");
+    CKStateChunk chunk(CKCID_TEXTURE, nullptr);
+    w.Load(chunk);
+    CKBitmapData bitmap;
+    ASSERT_TRUE(bitmap.ReadFromChunk(&chunk, Context, nullptr, Ids));
+    ASSERT_NE(nullptr, bitmap.GetMovieReader());
+    const int created = Probe.Created;
+    const int released = Probe.Released;
+
+    Context->SetLoadBitmapData(FALSE);
+    ASSERT_TRUE(bitmap.ReadFromChunk(&chunk, Context, nullptr, Ids));
+    EXPECT_EQ(nullptr, bitmap.GetMovieReader());
+    EXPECT_EQ(0, bitmap.GetSlotCount());
+    EXPECT_EQ(created, Probe.Created);
+    EXPECT_EQ(released + 1, Probe.Released);
+}
+
 TEST_F(CKBitmapDataChunkTest, RejectsImpossibleSlotCountWhenSkippingImages) {
     BitmapWire w;
     w.Id(Ids[3]); w.Int(2);

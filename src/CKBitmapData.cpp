@@ -957,6 +957,7 @@ CKBOOL CKBitmapData::ReadFromChunk(CKStateChunk *chnk, CKContext *ctx, CKFile *f
             if (count < 0 || count > words - 1)
                 return FALSE;
         }
+        SetMovieInfo(nullptr);
         if (!ReleaseAllSlots() || !SetSlotCount(count))
             return FALSE;
         m_Width = m_Height = -1;
