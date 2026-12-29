@@ -21,6 +21,10 @@ CKERROR CKParameterOut::SetValue(const void *buf, int size) {
     return err;
 }
 
+CKERROR CKParameterOut::SetValueOnly(const void *buf, int size) {
+    return CKParameter::SetValue(buf, size);
+}
+
 CKERROR CKParameterOut::CopyValue(CKParameter *param, CKBOOL UpdateParam) {
     if (!param)
         return CKERR_INVALIDPARAMETER;

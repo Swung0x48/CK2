@@ -51,6 +51,8 @@ public:
 
     virtual CKERROR GetValue(void *buf, CKBOOL update = TRUE);
     virtual CKERROR SetValue(const void *buf, int size = 0);
+    // Store the value, including a size change, without updating destinations.
+    DLL_EXPORT CKERROR SetValueOnly(const void *buf, int size = 0);
     virtual CKERROR CopyValue(CKParameter *param, CKBOOL UpdateParam = TRUE);
     virtual void *GetReadDataPtr(CKBOOL update = TRUE);
     virtual int GetStringValue(char *Value, CKBOOL update = TRUE);

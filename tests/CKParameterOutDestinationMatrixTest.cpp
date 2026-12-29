@@ -110,6 +110,23 @@ TEST_F(CKRuntimeFixture, DataChangedPropagatesAcrossPrimaryTypeMatrix) {
     }
 }
 
+TEST_F(CKRuntimeFixture, SetValueOnlyResizesTheSourceAndPreservesTheDestination) {
+    CKParameterOut *source = context_->CreateCKParameterOut("source", CKPGUID_STRING, TRUE);
+    CKParameterOut *dest = context_->CreateCKParameterOut("dest", CKPGUID_STRING, TRUE);
+    ASSERT_NE(nullptr, source);
+    ASSERT_NE(nullptr, dest);
+    ASSERT_EQ(CK_OK, source->AddDestination(dest, TRUE));
+    SetSampleValue(source, CKPGUID_STRING, 7);
+
+    const char value[] = "a longer string restored without propagation";
+    ASSERT_EQ(CK_OK, source->SetValueOnly(value, sizeof(value)));
+    ASSERT_EQ(static_cast<int>(sizeof(value)), source->GetDataSize());
+    EXPECT_STREQ(value, static_cast<const char *>(source->GetReadDataPtr(FALSE)));
+    AssertSampleValue(dest, CKPGUID_STRING, 7);
+    SetSampleValue(source, CKPGUID_STRING, 8);
+    AssertSampleValue(dest, CKPGUID_STRING, 8);
+}
+
 TEST_F(CKRuntimeFixture, AddDestinationGuardsInvalidAlreadyPresentAndIncompatible) {
     CKParameterOut *intSource = context_->CreateCKParameterOut("intSource", CKPGUID_INT, TRUE);
     CKParameterOut *intDest = context_->CreateCKParameterOut("intDest", CKPGUID_INT, TRUE);
