@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | Unpacked files | Hosts can reuse unpacked version 8 and 9 files. A hit skips decompression and checksum verification, so the host must supply current, intact data for the same result. | [#6](https://github.com/doyaGu/CK2/pull/6) merged, then removed on 2026-12-29. |
 | Profiling | Behavior, manager and parameter timers skip unnecessary clock reads when profiling is off. Only timing overhead should change. | [#8](https://github.com/doyaGu/CK2/pull/8) merged, then removed on 2026-12-29. |
+| Object handles | Inline the object manager’s slot and lifetime check so a block can resolve each child once per update. Deleted and reused IDs still fail the lookup. | Kept here for performance. |
 | New objects | `CKNewObjects` visits only new objects in a class ordered by creation time, even when IDs are reused. This saves work without changing visit order. Reset the cursor after restoring or reordering the table. | [#10](https://github.com/doyaGu/CK2/pull/10) merged, then removed on 2026-12-29. |
 | Media loading | A headless context can skip image and movie decoding or use silent waves. Normal loading is the default. Scripts that inspect media can see the difference. | [#11](https://github.com/doyaGu/CK2/pull/11) merged, then removed on 2026-12-29. |
 | Child order | `SetSubBehaviorOrder` restores the exact order of a graph's children without sorting. This preserves execution order on replay. | We closed [#12](https://github.com/doyaGu/CK2/pull/12) on 2026-12-30 because it adds an API. |

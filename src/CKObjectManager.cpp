@@ -75,11 +75,6 @@ CKObjectHandle CKObjectManager::GetObjectHandle(CK_ID id) {
     return GetObject(id) ? CKObjectHandle{id, m_ObjectSlots[id].Lifetime} : CKObjectHandle{};
 }
 
-CKObject *CKObjectManager::GetObjectByHandle(const CKObjectHandle &handle) {
-    CKObject *object = handle.Lifetime ? GetObject(handle.Id) : nullptr;
-    return object && m_ObjectSlots[handle.Id].Lifetime == handle.Lifetime ? object : nullptr;
-}
-
 CKERROR CKObjectManager::DeleteAllObjects() {
     for (CK_CLASSID cid = 0; cid < g_MaxClassID; ++cid) {
         m_ClassLists[cid].Clear();

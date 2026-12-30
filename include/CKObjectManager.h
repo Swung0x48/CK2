@@ -21,7 +21,12 @@ public:
     int GetObjectsCount();
     CKObject *GetObject(CK_ID id);
     CKObjectHandle GetObjectHandle(CK_ID id);
-    CKObject *GetObjectByHandle(const CKObjectHandle &handle);
+    CKObject *GetObjectByHandle(const CKObjectHandle &handle) {
+        if (!m_ObjectSlots || handle.Id > static_cast<CK_ID>(m_ObjectCount))
+            return nullptr;
+        const auto &slot = m_ObjectSlots[handle.Id];
+        return handle.Lifetime && slot.Lifetime == handle.Lifetime ? slot.Object : nullptr;
+    }
 
     CKERROR DeleteAllObjects();
     CKERROR ClearAllObjects();
