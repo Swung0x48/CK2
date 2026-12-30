@@ -1,0 +1,16 @@
+# CK2 for reCK2
+
+`reck2/pending` helps reCK2 load levels repeatedly and restore running scripts. We compared it with doyaGu/CK2 `sdl` at [`9fa7a19fd261`](https://github.com/doyaGu/CK2/commit/9fa7a19fd2613b128d39ccd8fe09b065a80e3986) on 2026-12-30. We understand that upstream focuses on matching the original game. We keep extra APIs and performance changes here.
+
+| Change | Use and effect on game results | Upstream status |
+| --- | --- | --- |
+| Unpacked files | Hosts can reuse unpacked version 8 and 9 files. A hit skips decompression and checksum verification, so the host must supply current, intact data for the same result. | [#6](https://github.com/doyaGu/CK2/pull/6) merged, then removed on 2026-12-29. |
+| Profiling | Behavior, manager and parameter timers skip unnecessary clock reads when profiling is off. Only timing overhead should change. | [#8](https://github.com/doyaGu/CK2/pull/8) merged, then removed on 2026-12-29. |
+| New objects | `CKNewObjects` visits only new objects in a class ordered by creation time, even when IDs are reused. This saves work without changing visit order. Reset the cursor after restoring or reordering the table. | [#10](https://github.com/doyaGu/CK2/pull/10) merged, then removed on 2026-12-29. |
+| Media loading | A headless context can skip image and movie decoding or use silent waves. Normal loading is the default. Scripts that inspect media can see the difference. | [#11](https://github.com/doyaGu/CK2/pull/11) merged, then removed on 2026-12-29. |
+| Child order | `SetSubBehaviorOrder` restores the exact order of a graph's children without sorting. This preserves execution order on replay. | We closed [#12](https://github.com/doyaGu/CK2/pull/12) on 2026-12-30 because it adds an API. |
+| Output values | `SetValueOnly` restores or resizes an output without overwriting separately saved destinations. Ordinary writes still propagate. | We closed [#13](https://github.com/doyaGu/CK2/pull/13) on 2026-12-30 because it adds an API. |
+
+## Upstream changes missing here
+
+Besides the removals above, upstream checks state chunk offsets before moving the reader, shares the link removal code and reformats the ANSI temporary directory test. Its object lifetime test covers table growth and ID reuse independently of the cursor.
