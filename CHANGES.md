@@ -4,6 +4,7 @@
 
 | Change | Use and effect on game results | Upstream status |
 | --- | --- | --- |
+| Raw frame delta | A fixed-step host can use `CKSetLastDeltaTimeFree` from `CKTimeStep.h` to supply the raw delta after the time manager has sampled its clock. Other hosts keep the original clock behavior. | Local integration. |
 | Unpacked files | Hosts can reuse unpacked version 8 and 9 files. A hit skips decompression and checksum verification, so the host must supply current, intact data for the same result. | [#6](https://github.com/doyaGu/CK2/pull/6) merged, then removed on 2026-12-29. |
 | Profiling | Behavior, manager and parameter timers skip unnecessary clock reads when profiling is off. Only timing overhead should change. | [#8](https://github.com/doyaGu/CK2/pull/8) merged, then removed on 2026-12-29. |
 | Object handles | Inline the object manager’s slot and lifetime check so a block can resolve each child once per update. Deleted and reused IDs still fail the lookup. | Kept here for performance. |

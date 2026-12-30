@@ -12,6 +12,7 @@ set(CK2_PUBLIC_HEADERS
         # Managers
         ${CK2_INCLUDE_DIR}/CKParameterManager.h
         ${CK2_INCLUDE_DIR}/CKTimeManager.h
+        ${CK2_INCLUDE_DIR}/CKTimeStep.h
         ${CK2_INCLUDE_DIR}/CKMessageManager.h
         ${CK2_INCLUDE_DIR}/CKRenderManager.h
         ${CK2_INCLUDE_DIR}/CKBehaviorManager.h
