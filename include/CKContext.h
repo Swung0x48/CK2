@@ -51,6 +51,8 @@ public:
     // creation and before loading content. Play/Reset do not rewind it.
     // Use on the context's thread, or synchronize access to that context.
     void SetRandomSeed(CKDWORD seed);
+    // The seed from which the sequence goes on as it would now, for a snapshot.
+    CKDWORD GetRandomSeed() const { return m_RandomState; }
     int Random();
     //------------------------------------------------------
     // Objects Management
