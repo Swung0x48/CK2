@@ -32,11 +32,15 @@
 #include "CKBehaviorPrototype.h"
 #include "CKStateChunk.h"
 
+#include <atomic>
+#include <mutex>
+
 extern INSTANCE_HANDLE g_CKModule;
 
 XString g_PluginPath;
 XString g_StartPath;
 XArray<CKContext *> g_Contextes;
+static std::mutex g_ContextMutex; // one context at a time is set up or taken down
 XClassInfoArray g_CKClassInfo;
 CK_CLASSID g_MaxClassID = CKCID_MAXCLASSID;
 CKDependencies g_DefaultCopyDependencies;
@@ -164,6 +168,7 @@ CKERROR CKCreateContext(CKContext **iContext, WIN_HANDLE iWin, int iRenderEngine
     if (iRenderEngine < 0 || iRenderEngine >= g_ThePluginManager.GetPluginCount(CKPLUGIN_RENDERENGINE_DLL))
         iRenderEngine = 0;
 
+    std::lock_guard<std::mutex> lock(g_ContextMutex);
     CKContext *ctx = new CKContext(iWin, iRenderEngine, Flags);
     if (!ctx) return CKERR_OUTOFMEMORY;
 
@@ -179,8 +184,12 @@ CKERROR CKCreateContext(CKContext **iContext, WIN_HANDLE iWin, int iRenderEngine
 CKERROR CKCloseContext(CKContext *ctx) {
     if (!ctx)
         return CKERR_INVALIDPARAMETER;
-    g_Contextes.Remove(ctx);
+    {
+        std::lock_guard<std::mutex> lock(g_ContextMutex);
+        g_Contextes.Remove(ctx);
+    }
     CKERROR err = ctx->ClearAll();
+    std::lock_guard<std::mutex> lock(g_ContextMutex);
     delete ctx;
     return err;
 }
