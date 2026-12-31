@@ -13,6 +13,7 @@
 | Media loading | A headless context can skip image and movie decoding or use silent waves. Normal loading is the default. Scripts that inspect media can see the difference. | [#11](https://github.com/doyaGu/CK2/pull/11) merged, then removed on 2026-12-29. |
 | Child order | `SetSubBehaviorOrder` restores the exact order of a graph's children without sorting. This preserves execution order on replay. | We closed [#12](https://github.com/doyaGu/CK2/pull/12) on 2026-12-30 because it adds an API. |
 | Output values | `SetValueOnly` restores or resizes an output without overwriting separately saved destinations. Ordinary writes still propagate. | We closed [#13](https://github.com/doyaGu/CK2/pull/13) on 2026-12-30 because it adds an API. |
+| Several contexts | Contexts can run on threads of their own. What a load, a sort or a console message kept for the process is kept per thread. A block's prototype is made once under a lock and then only read. Creating and closing a context takes turns. A reader's options have one parameter type GUID for all contexts. A context alone behaves as before. | Kept here for reCK2. |
 
 ## Upstream changes missing here
 
