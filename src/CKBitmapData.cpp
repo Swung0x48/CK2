@@ -944,6 +944,31 @@ CKBOOL CKBitmapData::DumpToChunk(CKStateChunk *chnk, CKContext *ctx, CKFile *f, 
 }
 
 CKBOOL CKBitmapData::ReadFromChunk(CKStateChunk *chnk, CKContext *ctx, CKFile *f, CKDWORD Identifiers[5]) {
+    if (ctx && !ctx->GetLoadBitmapData()) {
+        // A string needs at least its length word. Check the count before
+        // allocating slots even when the embedded image blocks are skipped.
+        const int size = chnk->SeekIdentifierAndReturnSize(Identifiers[3]);
+        int count = 0;
+        if (size >= 0) {
+            const int words = size / static_cast<int>(sizeof(int));
+            if (words == 0)
+                return FALSE;
+            count = chnk->ReadInt();
+            if (count < 0 || count > words - 1)
+                return FALSE;
+        }
+        SetMovieInfo(nullptr);
+        if (!ReleaseAllSlots() || !SetSlotCount(count))
+            return FALSE;
+        m_Width = m_Height = -1;
+        for (int i = 0; i < count; ++i) {
+            XString name;
+            chnk->ReadString(name);
+            SetSlotFileName(i, name.CStr());
+        }
+        return TRUE;
+    }
+
     XBitArray slotsMissing(1);
     CKBOOL anyDataBlockProcessed = FALSE;
 
