@@ -40,5 +40,6 @@ void CKBaseManager::StartProfile() {
 }
 
 void CKBaseManager::StopProfile() {
-    m_ProcessingTime += m_Timer.Current();
+    if (!m_Context || m_Context->m_ProfilingEnabled)
+        m_ProcessingTime += m_Timer.Current();
 }

@@ -340,7 +340,7 @@ void CKContext::PreProcessFrame() {
 
 CKERROR CKContext::Process() {
     if (m_Playing) {
-        VxTimeProfiler profiler;
+        CKProfileTimer profiler(m_ProfilingEnabled);
 
         PreProcessFrame();
         m_BehaviorManager->Execute(m_TimeManager->GetLastDeltaTime());
@@ -769,8 +769,18 @@ CKERROR CKContext::RegisterNewManager(CKBaseManager *manager) {
     return CK_OK;
 }
 
+// They stay at zero while profiling is off.
+static void ClearManagerTimes(XManagerHashTable &managers) {
+    for (XManagerHashTableIt it = managers.Begin(); it != managers.End(); ++it) {
+        CKBaseManager *manager = *it;
+        manager->m_ProcessingTime = 0.0f;
+    }
+}
+
 void CKContext::EnableProfiling(CKBOOL enable) {
     m_ProfilingEnabled = enable;
+    if (!enable)
+        ClearManagerTimes(m_ManagerTable);
 }
 
 CKBOOL CKContext::IsProfilingEnable() {
@@ -1217,18 +1227,16 @@ void CKContext::ExecuteManagersOnCKEnd() {
 
 void CKContext::ExecuteManagersPreProcess() {
     // Reset processing time for all managers before the frame starts
-    for (XManagerHashTableIt it = m_ManagerTable.Begin(); it != m_ManagerTable.End(); ++it) {
-        CKBaseManager *manager = *it;
-        manager->m_ProcessingTime = 0.0f;
-    }
+    if (m_ProfilingEnabled)
+        ClearManagerTimes(m_ManagerTable);
 
     XManagerArray &managers = m_ManagerList[CKMANAGER_INDEX_PreProcess];
     for (XManagerArray::Iterator it = managers.Begin(); it != managers.End(); ++it) {
         m_CurrentManager = *it;
         CKProfileTimer profiler(m_ProfilingEnabled);
         m_CurrentManager->PreProcess();
-        CKBaseManager *manager = *it;
-        manager->m_ProcessingTime += profiler.Current();
+        if (m_ProfilingEnabled)
+            (*it)->m_ProcessingTime += profiler.Current();
     }
     m_CurrentManager = nullptr;
 }
@@ -1239,8 +1247,8 @@ void CKContext::ExecuteManagersPostProcess() {
         m_CurrentManager = *it;
         CKProfileTimer profiler(m_ProfilingEnabled);
         m_CurrentManager->PostProcess();
-        CKBaseManager *manager = *it;
-        manager->m_ProcessingTime += profiler.Current();
+        if (m_ProfilingEnabled)
+            (*it)->m_ProcessingTime += profiler.Current();
     }
     m_CurrentManager = nullptr;
 }

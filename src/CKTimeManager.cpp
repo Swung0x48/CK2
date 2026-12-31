@@ -62,7 +62,7 @@ void CKTimeManager::ResetChronos(CKBOOL RenderChrono, CKBOOL BehavioralChrono) {
 
 CKERROR CKTimeManager::PreProcess() {
     CKStats &stats = m_Context->m_Stats;
-    m_Context->m_Stats.TotalFrameTime = m_CurrentChrono.Current();
+    stats.TotalFrameTime = m_Context->m_ProfilingEnabled ? m_CurrentChrono.Current() : 0.0f;
     m_CurrentChrono.Reset();
     stats.EstimatedInterfaceTime = stats.TotalFrameTime - (stats.RenderTime + stats.ProcessTime);
     if (stats.EstimatedInterfaceTime < 0.0f)
