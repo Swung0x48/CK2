@@ -13,6 +13,7 @@
 #include "CKInterfaceManager.h"
 #include "CKGlobals.h"
 #include "CKFile.h"
+#include "CKProfileTimer.h"
 #include "CKBitmapReader.h"
 #include "CKDebugContext.h"
 #include "CKLevel.h"
@@ -1232,7 +1233,7 @@ void CKContext::ExecuteManagersPreProcess() {
     XManagerArray &managers = m_ManagerList[CKMANAGER_INDEX_PreProcess];
     for (XManagerArray::Iterator it = managers.Begin(); it != managers.End(); ++it) {
         m_CurrentManager = *it;
-        VxTimeProfiler profiler;
+        CKProfileTimer profiler(m_ProfilingEnabled);
         m_CurrentManager->PreProcess();
         if (m_ProfilingEnabled)
             (*it)->m_ProcessingTime += profiler.Current();
@@ -1244,7 +1245,7 @@ void CKContext::ExecuteManagersPostProcess() {
     XManagerArray &managers = m_ManagerList[CKMANAGER_INDEX_PostProcess];
     for (XManagerArray::Iterator it = managers.Begin(); it != managers.End(); ++it) {
         m_CurrentManager = *it;
-        VxTimeProfiler profiler;
+        CKProfileTimer profiler(m_ProfilingEnabled);
         m_CurrentManager->PostProcess();
         if (m_ProfilingEnabled)
             (*it)->m_ProcessingTime += profiler.Current();
@@ -1419,7 +1420,7 @@ void CKContext::ExecuteManagersOnPreRender(CKRenderContext *dev) {
     XManagerArray &managers = m_ManagerList[CKMANAGER_INDEX_OnPreRender];
     for (XManagerArray::Iterator it = managers.Begin(); it != managers.End(); ++it) {
         m_CurrentManager = *it;
-        VxTimeProfiler profiler;
+        CKProfileTimer profiler(m_ProfilingEnabled);
         m_CurrentManager->OnPreRender(dev);
         CKBaseManager *manager = *it;
         manager->m_ProcessingTime += profiler.Current();
@@ -1431,7 +1432,7 @@ void CKContext::ExecuteManagersOnPostRender(CKRenderContext *dev) {
     XManagerArray &managers = m_ManagerList[CKMANAGER_INDEX_OnPostRender];
     for (XManagerArray::Iterator it = managers.Begin(); it != managers.End(); ++it) {
         m_CurrentManager = *it;
-        VxTimeProfiler profiler;
+        CKProfileTimer profiler(m_ProfilingEnabled);
         m_CurrentManager->OnPostRender(dev);
         CKBaseManager *manager = *it;
         manager->m_ProcessingTime += profiler.Current();
@@ -1443,7 +1444,7 @@ void CKContext::ExecuteManagersOnPostSpriteRender(CKRenderContext *dev) {
     XManagerArray &managers = m_ManagerList[CKMANAGER_INDEX_OnPostSpriteRender];
     for (XManagerArray::Iterator it = managers.Begin(); it != managers.End(); ++it) {
         m_CurrentManager = *it;
-        VxTimeProfiler profiler;
+        CKProfileTimer profiler(m_ProfilingEnabled);
         m_CurrentManager->OnPostSpriteRender(dev);
         CKBaseManager *manager = *it;
         manager->m_ProcessingTime += profiler.Current();
