@@ -108,7 +108,7 @@ CKSOUNDHANDLE CKWaveSound::PlayMinion(CKBOOL Background, CK3dEntity *Ent, VxVect
     // CK2.dll passes CKWaveSound*=NULL and the SoundMinion* wrapper as the source argument.
     m_SoundManager->Play(nullptr, minion, FALSE);
 
-    static int s_MinionPlayChecksLeft = 8;
+    static thread_local int s_MinionPlayChecksLeft = 8;
     if (s_MinionPlayChecksLeft > 0) {
         --s_MinionPlayChecksLeft;
         if (!m_SoundManager->IsPlaying(minion->m_Source)) {
@@ -300,7 +300,7 @@ void CKWaveSound::Play(float FadeIn, float FinalGain) {
         m_SoundManager->Play(this, m_Source, m_State & CK_WAVESOUND_LOOPED);
     }
 
-    static int s_PlayChecksLeft = 8;
+    static thread_local int s_PlayChecksLeft = 8;
     if (s_PlayChecksLeft > 0) {
         --s_PlayChecksLeft;
         if (m_Source && !m_SoundManager->IsPlaying(m_Source)) {
