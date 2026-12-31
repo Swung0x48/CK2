@@ -693,6 +693,13 @@ add_ck2_test(CKFileCRCTest
         CK2 VxMath
 )
 
+add_ck2_test(CKUnpackedFilesTest
+        SOURCES
+        CKUnpackedFilesTest.cpp
+        DEPENDENCIES
+        CK2 VxMath
+)
+
 add_ck2_test(CKStateChunkWriterCloneTest
         SOURCES
         CKStateChunkWriterCloneTest.cpp
