@@ -1100,7 +1100,9 @@ void CKPluginManager::InitInstancePluginEntry(CKPluginEntry *entry, CKContext *c
 
     XString name = pluginInfo.m_Description;
     name << " Options Parameter";
-    readerInfo->m_SettingsParameterGuid = context->GetSecureGuid();
+    const CKGUID settings = context->GetSecureGuid();
+    if (readerInfo->m_SettingsParameterGuid == CKGUID()) // the first context's; every context's readers share this entry
+        readerInfo->m_SettingsParameterGuid = settings;
 
     pm->RegisterNewStructure(readerInfo->m_SettingsParameterGuid, name.Str(), data, optionGuids);
     CKParameterTypeDesc *paramTypeDesc = pm->GetParameterTypeDescription(readerInfo->m_SettingsParameterGuid);
@@ -1149,8 +1151,6 @@ void CKPluginManager::ExitInstancePluginEntry(CKPluginEntry *entry, CKContext *c
     for (XArray<CKGUID>::Iterator it = guids.Begin(); it != guids.End(); ++it) {
         pm->UnRegisterParameterType(*it);
     }
-
-    readerInfo->m_SettingsParameterGuid = CKGUID();
 }
 
 void CKPluginManager::InitializeBehaviors(CKDLL_OBJECTDECLARATIONFUNCTION Fct, CKPluginEntry &entry) {
