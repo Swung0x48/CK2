@@ -10,8 +10,8 @@
 #include <miniz.h>
 #include <climits>
 
-XObjectPointerArray CKStateChunk::m_TempXOPA;
-XObjectArray CKStateChunk::m_TempXOA;
+static thread_local XObjectPointerArray m_TempXOPA;
+static thread_local XObjectArray m_TempXOA;
 
 CKStateChunk *CreateCKStateChunk(CK_CLASSID id, CKFile *file) {
     return new CKStateChunk(id, file);

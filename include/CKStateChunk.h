@@ -403,9 +403,6 @@ private:
     IntListStruct *m_Managers;
     CKFile *m_File;
     CKBOOL m_Dynamic;
-
-    static XObjectPointerArray m_TempXOPA;
-    static XObjectArray m_TempXOA;
 };
 
 class CKFileChunk
