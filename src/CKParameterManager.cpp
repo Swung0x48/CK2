@@ -6,7 +6,7 @@
 #include "CKCallbackFunctions.h"
 
 extern CKPluginManager g_ThePluginManager;
-extern CKPluginEntry *g_TheCurrentPluginEntry;
+extern thread_local CKPluginEntry *g_TheCurrentPluginEntry;
 extern XClassInfoArray g_CKClassInfo;
 
 CKERROR CKParameterManager::RegisterParameterType(CKParameterTypeDesc *paramType) {

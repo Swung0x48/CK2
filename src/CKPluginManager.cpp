@@ -20,7 +20,7 @@
 extern XArray<CKContext *> g_Contextes;
 extern XObjDeclHashTable g_PrototypeDeclarationList;
 
-CKPluginEntry *g_TheCurrentPluginEntry;
+thread_local CKPluginEntry *g_TheCurrentPluginEntry;
 
 static CKQWORD NextPrototypeGeneration() {
     // Registration identities survive CKShutdown/CKStartUp in the same process.

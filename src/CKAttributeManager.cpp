@@ -9,7 +9,7 @@
 #include "CKParameterManager.h"
 
 extern CKPluginManager g_ThePluginManager;
-extern CKPluginEntry *g_TheCurrentPluginEntry;
+extern thread_local CKPluginEntry *g_TheCurrentPluginEntry;
 
 CKAttributeType CKAttributeManager::RegisterNewAttributeType(CKSTRING Name, CKGUID ParameterType,
                                                              CK_CLASSID CompatibleCid, CK_ATTRIBUT_FLAGS flags) {
