@@ -3,6 +3,8 @@
 
 #include "CKObject.h"
 
+#include <atomic>
+
 /*****************************************************************************
 Summary: External object declaration
 
@@ -155,7 +157,7 @@ public:
     CKDLL_CREATEPROTOFUNCTION m_CreationFunction;
     CKDWORD m_Version;
     CKSTRING m_Description;
-    CKBehaviorPrototype *m_Proto;
+    std::atomic<CKBehaviorPrototype *> m_Proto; // set once, complete, by CKGetPrototypeFromGuid
     int m_Type;
     CKGUID m_AuthorGuid;
     CKSTRING m_AuthorName;

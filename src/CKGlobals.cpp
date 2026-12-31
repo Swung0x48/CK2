@@ -367,6 +367,12 @@ CKBehaviorPrototype *CKGetPrototypeFromGuid(CKGUID guid) {
     if (proto)
         return proto;
 
+    static std::mutex making;
+    std::lock_guard<std::mutex> lock(making);
+    proto = (*it)->m_Proto;
+    if (proto)
+        return proto;
+
     CKDLL_CREATEPROTOFUNCTION creationFct = (*it)->m_CreationFunction;
     if (!creationFct)
         return nullptr;
