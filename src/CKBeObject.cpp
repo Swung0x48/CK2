@@ -9,7 +9,7 @@
 #include "CKParameterOut.h"
 #include "CKMessage.h"
 
-extern CKBOOL WarningForOlderVersion;
+extern thread_local CKBOOL WarningForOlderVersion;
 
 CK_CLASSID CKBeObject::m_ClassID = CKCID_BEOBJECT;
 

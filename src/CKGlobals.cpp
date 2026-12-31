@@ -52,7 +52,7 @@ CKDWORD CKDefaultRandomSeed = 1;
 ProcessorsType g_TheProcessor;
 CKPluginManager g_ThePluginManager;
 VxImageDescEx Default32Desc;
-CKBOOL WarningForOlderVersion = FALSE;
+thread_local CKBOOL WarningForOlderVersion = FALSE;
 
 typedef XHashTable<CKObjectDeclaration *, CKGUID> XObjDeclHashTable;
 XObjDeclHashTable g_PrototypeDeclarationList;

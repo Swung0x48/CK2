@@ -46,12 +46,12 @@ struct CKFileHeader {
 extern XClassInfoArray g_CKClassInfo;
 extern CK_CLASSID g_MaxClassID;
 
-static CKBOOL WarningForOlderVersion = FALSE;
-static CKDWORD CurrentFileVersion = 0;
-static CKDWORD CurrentFileWriteMode = CKFILE_UNCOMPRESSED;
+static thread_local CKBOOL WarningForOlderVersion = FALSE;
+static thread_local CKDWORD CurrentFileVersion = 0;
+static thread_local CKDWORD CurrentFileWriteMode = CKFILE_UNCOMPRESSED;
 
 CKSTRING CKJustFile(CKSTRING path) {
-    static char buffer[256];
+    static thread_local char buffer[256];
 
     if (!path)
         return nullptr;
