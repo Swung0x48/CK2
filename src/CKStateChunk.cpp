@@ -1771,14 +1771,14 @@ int CKStateChunk::RemapObjects(CKContext *context, CKDependenciesContext *Depcon
     return IterateAndDo(ObjectRemapper, &data);
 }
 
-static CKDWORD g_RedShift_LSB;
-static CKDWORD g_RedQuantShift_MSB; // 8 - RedBitCount
-static CKDWORD g_GreenShift_LSB;
-static CKDWORD g_GreenQuantShift_MSB;
-static CKDWORD g_BlueShift_LSB;
-static CKDWORD g_BlueQuantShift_MSB;
-static CKDWORD g_AlphaShift_LSB;
-static CKDWORD g_AlphaQuantShift_MSB;
+static thread_local CKDWORD g_RedShift_LSB;
+static thread_local CKDWORD g_RedQuantShift_MSB; // 8 - RedBitCount
+static thread_local CKDWORD g_GreenShift_LSB;
+static thread_local CKDWORD g_GreenQuantShift_MSB;
+static thread_local CKDWORD g_BlueShift_LSB;
+static thread_local CKDWORD g_BlueQuantShift_MSB;
+static thread_local CKDWORD g_AlphaShift_LSB;
+static thread_local CKDWORD g_AlphaQuantShift_MSB;
 
 static CKBOOL CalculateShiftsForComponent(CKDWORD mask, CKDWORD &outLsbShift, CKDWORD &outQuantShift) {
     if (mask == 0) {
