@@ -134,12 +134,12 @@ CKBOOL ArrayParameterEqual(CKDataRow *row) {
 
 CK_CLASSID CKDataArray::m_ClassID = CKCID_DATAARRAY;
 
-int CKDataArray::g_ColumnIndex = 0;
-CKBOOL CKDataArray::g_Order = TRUE;
-CK_COMPOPERATOR CKDataArray::g_Operator = CKEQUAL;
-CKUINTPTR CKDataArray::g_Value = 0;
-CKUINTPTR CKDataArray::g_ValueSize = 0;
-ArraySortFunction CKDataArray::g_SortFunction = nullptr;
+thread_local int CKDataArray::g_ColumnIndex = 0;
+thread_local CKBOOL CKDataArray::g_Order = TRUE;
+thread_local CK_COMPOPERATOR CKDataArray::g_Operator = CKEQUAL;
+thread_local CKUINTPTR CKDataArray::g_Value = 0;
+thread_local CKUINTPTR CKDataArray::g_ValueSize = 0;
+thread_local ArraySortFunction CKDataArray::g_SortFunction = nullptr;
 
 void CKDataArray::InsertColumn(int cdest, CK_ARRAYTYPE type, CKSTRING name, CKGUID paramGuid) {
     if (!name) return;

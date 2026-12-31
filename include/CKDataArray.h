@@ -233,12 +233,12 @@ public:
     CKBOOL m_Order;
     int m_ColumnIndex;
 
-    static int g_ColumnIndex;
-    static CKBOOL g_Order;
-    static CK_COMPOPERATOR g_Operator;
-    static CKUINTPTR g_Value;
-    static CKUINTPTR g_ValueSize;
-    static ArraySortFunction g_SortFunction;
+    static thread_local int g_ColumnIndex;
+    static thread_local CKBOOL g_Order;
+    static thread_local CK_COMPOPERATOR g_Operator;
+    static thread_local CKUINTPTR g_Value;
+    static thread_local CKUINTPTR g_ValueSize;
+    static thread_local ArraySortFunction g_SortFunction;
 };
 
 #endif // CKDATAARRAY_H
