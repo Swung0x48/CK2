@@ -397,13 +397,13 @@ public:
     // Window access and position
 
     /*************************************************
-    Summary: Returns the handle of the window used to create the context.
+    Summary: Returns the window currently bound to the context.
 
     Return Value:
         The handle of the render context window.
     Remarks:
-        + The returned handle is the same that was given to CKRenderManager::CreateContext.
-    See also:CKRenderManager::CreateContext
+        + The handle is NULL after the window has been detached.
+    See also:CKRenderManager::CreateRenderContext,CKRenderManager::SetRenderContextWindow
     *************************************************/
     virtual WIN_HANDLE GetWindowHandle() = 0;
 
@@ -610,7 +610,7 @@ public:
     /*****************************************************
     Summary:Gets the rasterization context.
 
-    Return Value: A pointer to a CKRasterizerContext.
+    Return Value: A pointer to the active rasterizer or NULL while the window is detached.
     Remarks:
     + This method is specific to the Virtools implementation of
     the render engine. It gives access to the low-level rasterizer
