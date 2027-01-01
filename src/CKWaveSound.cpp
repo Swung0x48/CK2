@@ -718,9 +718,8 @@ CKERROR CKWaveSound::Recreate(CKBOOL Safe) {
     SaveSettings();
 
     CKERROR err = TryRecreate();
-    if (err != CK_OK && (Safe || !m_Context->GetLoadSoundData())) {
-        if (m_Context->GetLoadSoundData())
-            m_Context->OutputToConsole("CKError : Failed to load the sound file, creating a default blank sound.");
+    if (err != CK_OK && Safe) {
+        m_Context->OutputToConsole("CKError : Failed to load the sound file, creating a default blank sound.");
 
         if (m_SoundReader) {
             m_SoundReader->Release();
@@ -786,11 +785,6 @@ CKERROR CKWaveSound::TryRecreate() {
 
     Release();
 
-    if (!m_Context->GetLoadSoundData()) {
-        // Recreate will fill the entire new source with silence.
-        m_BufferPos = -1;
-        return CKERR_INVALIDPARAMETER;
-    }
     if (!m_FileName)
         return CKERR_INVALIDPARAMETER;
 

@@ -141,17 +141,22 @@ TEST_F(CKPathManagerAnsiPathTest, MissingTempSkipsIncludedExtractionWithoutWriti
 
 TEST_F(CKPathManagerAnsiPathTest, LookingForAFileMakesNoTemporaryFolder) {
     ASSERT_TRUE(PrepareDirectory("ascii"));
-    AnsiTestEnvironment tmp("TMP", NativeDirectory.CStr()), temp("TEMP", NativeDirectory.CStr()), tmpdir("TMPDIR", NativeDirectory.CStr());
-    CreateContext(); ASSERT_NE(nullptr, Context);
+    AnsiTestEnvironment tmp("TMP", NativeDirectory.CStr());
+    AnsiTestEnvironment temp("TEMP", NativeDirectory.CStr());
+    AnsiTestEnvironment tmpdir("TMPDIR", NativeDirectory.CStr());
+    CreateContext();
+    ASSERT_NE(nullptr, Context);
     XString file = "payload.bin";
     EXPECT_EQ(CKERR_NOTFOUND, Context->GetPathManager()->ResolveFileName(file, DATA_PATH_IDX, -1));
-    int count = 0; ASSERT_TRUE(SDL_EnumerateDirectory(NativeDirectory.CStr(), CountRelativeTempFolders, &count));
+    int count = 0;
+    ASSERT_TRUE(SDL_EnumerateDirectory(NativeDirectory.CStr(), CountRelativeTempFolders, &count));
     EXPECT_EQ(0, count);
 
     // Once somebody has asked for the folder, files are found in it, and it goes with its context.
     XString folder = Context->GetPathManager()->GetVirtoolsTemporaryFolder(), payload;
     ASSERT_TRUE(VxMakePath(payload, folder.CStr(), "payload.bin"));
-    const unsigned char byte = 17; WriteNative(payload.CStr(), &byte, 1);
+    const unsigned char byte = 17;
+    WriteNative(payload.CStr(), &byte, 1);
     EXPECT_EQ(CK_OK, Context->GetPathManager()->ResolveFileName(file, DATA_PATH_IDX, -1));
     EXPECT_EQ(payload, file);
     CloseContext();

@@ -3,7 +3,6 @@
 #include <cstring>
 
 #include "CKAll.h"
-#include "CKNewObjects.h"
 
 class CKRuntimeFixture : public ::testing::Test {
 protected:
@@ -26,40 +25,32 @@ protected:
 
 CKContext *CKRuntimeFixture::context_ = nullptr;
 
-TEST_F(CKRuntimeFixture, NewObjectsFollowRegistrationAcrossDeletionAndIdReuse) {
-    CKNewObjects cursor(CKCID_BEHAVIOR);
-    cursor.Each(context_, [](CKObject *) {});
-    CKNewObjects second = cursor;
-    CKObject *first = context_->CreateObject(CKCID_BEHAVIOR);
-    CKObject *last = context_->CreateObject(CKCID_BEHAVIOR);
+TEST_F(CKRuntimeFixture, ObjectTableGrowthPreservesLifetimesAcrossIdReuse) {
+    CKObject *first = context_->CreateObject(CKCID_BEOBJECT);
     ASSERT_NE(nullptr, first);
-    ASSERT_NE(nullptr, last);
-    ASSERT_NE(nullptr, context_->CreateObject(CKCID_GROUP));
-
-    XArray<CK_ID> found;
-    auto record = [&](CKObject *object) { found.PushBack(object->GetID()); };
-    cursor.Each(context_, record);
-    cursor.Each(context_, record);
-    ASSERT_EQ(2, found.Size());
-    EXPECT_EQ(first->GetID(), found[0]);
-    EXPECT_EQ(last->GetID(), found[1]);
-
     const CK_ID id = first->GetID();
+    const CKQWORD lifetime = context_->GetObjectHandle(id).Lifetime;
+    ASSERT_NE(0u, lifetime);
+
+    CKObject *last = first;
+    for (int i = 0; i < 1001; ++i) {
+        last = context_->CreateObject(CKCID_BEOBJECT);
+        ASSERT_NE(nullptr, last);
+    }
+    ASSERT_GT(last->GetID(), 1000u);
+    EXPECT_EQ(first, context_->GetObject(id));
+    EXPECT_EQ(lifetime, context_->GetObjectHandle(id).Lifetime);
+    const CK_ID lastId = last->GetID();
+    const CKQWORD lastLifetime = context_->GetObjectHandle(lastId).Lifetime;
+
     first->ModifyObjectFlags(CK_OBJECT_FREEID, 0);
     ASSERT_EQ(CK_OK, context_->DestroyObject(first));
-    CKObject *replacement = context_->CreateObject(CKCID_BEHAVIOR);
+    CKObject *replacement = context_->CreateObject(CKCID_BEOBJECT);
     ASSERT_NE(nullptr, replacement);
-    ASSERT_EQ(id, replacement->GetID());
-    EXPECT_TRUE(CKNewObjects::IsInOrder(context_, CKCID_BEHAVIOR));
-    found.Clear();
-    cursor.Each(context_, record);
-    ASSERT_EQ(1, found.Size());
-    EXPECT_EQ(id, found[0]);
-    found.Clear();
-    second.Each(context_, record);
-    ASSERT_EQ(2, found.Size());
-    EXPECT_EQ(last->GetID(), found[0]);
-    EXPECT_EQ(id, found[1]);
+    EXPECT_EQ(id, replacement->GetID());
+    EXPECT_GT(context_->GetObjectHandle(id).Lifetime, lastLifetime);
+    EXPECT_EQ(last, context_->GetObject(lastId));
+    context_->ClearAll();
 }
 
 TEST_F(CKRuntimeFixture, LocalParameterObjectClearsWidePointerStorage) {
@@ -574,70 +565,6 @@ TEST_F(CKRuntimeFixture, ParameterOutCopyReplacesDestinationList) {
 
     EXPECT_EQ(1, dstOut->GetDestinationCount());
     EXPECT_EQ(srcDest, dstOut->GetDestination(0));
-}
-
-class WaveLoadSoundManager : public CKSoundManager {
-public:
-    explicit WaveLoadSoundManager(CKContext *context) : CKSoundManager(context, (CKSTRING)"Sound probe") {}
-    int created = 0;
-    CKBYTE sample = 0;
-
-    void *CreateSource(CK_WAVESOUND_TYPE, CKWaveFormat *, CKDWORD, CKBOOL) override {
-        ++created;
-        return this;
-    }
-    CKERROR Lock(void *, CKDWORD, CKDWORD, void **data, CKDWORD *size, void **, CKDWORD *,
-                 CK_WAVESOUND_LOCKMODE) override {
-        *data = &sample;
-        *size = 1;
-        return CK_OK;
-    }
-    CK_SOUNDMANAGER_CAPS GetCaps() override { return {}; }
-    void *DuplicateSource(void *) override { return {}; }
-    void ReleaseSource(void *) override {}
-    void Play(CKWaveSound *, void *, CKBOOL) override {}
-    void Pause(CKWaveSound *, void *) override {}
-    void SetPlayPosition(void *, int) override {}
-    int GetPlayPosition(void *) override { return {}; }
-    CKBOOL IsPlaying(void *) override { return {}; }
-    CKERROR SetWaveFormat(void *, CKWaveFormat &) override { return {}; }
-    CKERROR GetWaveFormat(void *, CKWaveFormat &) override { return {}; }
-    int GetWaveSize(void *) override { return {}; }
-    CKERROR Unlock(void *, void *, CKDWORD, void *, CKDWORD) override { return {}; }
-    void SetType(void *, CK_WAVESOUND_TYPE) override {}
-    CK_WAVESOUND_TYPE GetType(void *) override { return {}; }
-    void UpdateSettings(void *, CK_SOUNDMANAGER_CAPS, CKWaveSoundSettings &, CKBOOL) override {}
-    void Update3DSettings(void *, CK_SOUNDMANAGER_CAPS, CKWaveSound3DSettings &, CKBOOL) override {}
-    void UpdateListenerSettings(CK_SOUNDMANAGER_CAPS, CKListenerSettings &, CKBOOL) override {}
-    CKBOOL IsInitialized() override { return {}; }
-    void InternalPause(void *) override {}
-    void InternalPlay(void *, CKBOOL) override {}
-};
-
-TEST_F(CKRuntimeFixture, SilentWaveSourceIsAnIndependentLoadChoice) {
-    CKContext *other = nullptr;
-    ASSERT_EQ(CK_OK, CKCreateContext(&other, nullptr, 0, 0));
-    WaveLoadSoundManager *manager = new WaveLoadSoundManager(other);
-    other->RegisterNewManager(manager);
-    auto *sound = static_cast<CKWaveSound *>(other->CreateObject(CKCID_WAVESOUND));
-    ASSERT_NE(nullptr, sound);
-    ASSERT_EQ(CK_OK, sound->SetSoundFileName((CKSTRING)"missing.xyz"));
-    EXPECT_EQ(CKERR_INVALIDPARAMETER, sound->Recreate(FALSE));
-    EXPECT_EQ(0, manager->created);
-
-    other->SetLoadSoundData(FALSE);
-    EXPECT_TRUE(context_->GetLoadSoundData());
-    EXPECT_TRUE(other->GetLoadBitmapData());
-    EXPECT_EQ(CK_OK, sound->Recreate(FALSE));
-    EXPECT_EQ(nullptr, sound->GetReader());
-    EXPECT_EQ(1, manager->created);
-    EXPECT_EQ(0x80, manager->sample);
-    EXPECT_STREQ("missing.xyz", sound->GetSoundFileName());
-
-    other->SetLoadSoundData(TRUE);
-    EXPECT_EQ(CKERR_INVALIDPARAMETER, sound->Recreate(FALSE));
-    other->DestroyObject(sound);
-    CKCloseContext(other);
 }
 
 TEST_F(CKRuntimeFixture, WaveSoundRecreationWithoutAudioManagerPreservesState) {

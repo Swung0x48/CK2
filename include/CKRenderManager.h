@@ -5,6 +5,9 @@
 #include "CKBaseManager.h"
 #include "CKVertexBuffer.h"
 
+// First CK2_3D plugin version with SetRenderContextWindow.
+#define CK_RENDER_MANAGER_WINDOW_VERSION 0x000002
+
 /*************************************************
 {filename:CKRenderManager}
 Summary: Manages all rendering contexts.
@@ -320,6 +323,26 @@ public:
     See Also:CKMaterial::SetEffect,VxEffectDescription,GetEffectDescription,GetEffectCount
     *******************************************************************/
     virtual int AddEffect(const VxEffectDescription &NewEffect) = 0;
+
+    /*************************************************
+    Summary: Changes the window of a render context without replacing its scene objects.
+
+    Arguments:
+        context: A windowed render context owned by this manager.
+        Window: New window handle or NULL to detach the current window.
+        rect: Rendering area in client coordinates. NULL selects the entire client area.
+    Return Value:
+        CK_OK on success or an error code.
+    Remarks:
+        + Call between frames. Detach before binding a new window.
+        + The caller owns the window. Release it only after a successful detach,
+          including after a failed bind. Retry a failed detach before rendering.
+        + Use CKRenderContext::Resize when only the client size changes.
+    See Also: CreateRenderContext,DestroyRenderContext,CKRenderContext::Resize
+    *************************************************/
+    virtual CKERROR SetRenderContextWindow(CKRenderContext *context, WIN_HANDLE Window, CKRECT *rect = NULL) {
+        return CKERR_NOTIMPLEMENTED;
+    }
 
     CKRenderManager(CKContext *Context, CKSTRING name) : CKBaseManager(Context, RENDER_MANAGER_GUID, name) {}
 };

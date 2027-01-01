@@ -5,7 +5,6 @@
 #include "CKDebugContext.h"
 #include "CKStateChunk.h"
 #include "CKCharacter.h"
-#include "CKProfileTimer.h"
 
 static void ActivateFrameScripts(XObjectPointerArray &objects) {
     for (XObjectPointerArray::Iterator it = objects.Begin(); it != objects.End(); ++it) {
@@ -30,7 +29,7 @@ static void ActivateFrameScripts(XObjectPointerArray &objects) {
 
 CKERROR CKBehaviorManager::Execute(float delta) {
     VxTimeProfiler totalProfiler;
-    CKProfileTimer behaviorProfiler; // started by its first Reset, under profiling
+    VxTimeProfiler behaviorProfiler;
 
     // Setup execution context
     m_Context->m_DeferDestroyObjects = TRUE;
