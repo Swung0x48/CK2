@@ -1,6 +1,6 @@
 # CK2 for reCK2
 
-`reck2/pending` helps reCK2 load levels repeatedly and restore running scripts. We compared it with doyaGu/CK2 `sdl` at [`9fa7a19fd261`](https://github.com/doyaGu/CK2/commit/9fa7a19fd2613b128d39ccd8fe09b065a80e3986) on 2026-12-30. We understand that upstream focuses on matching the original game. We keep extra APIs and performance changes here.
+`reck2/pending` helps reCK2 load levels repeatedly and restore running scripts. It holds all of doyaGu/CK2 `sdl` up to [`ac3f71f`](https://github.com/doyaGu/CK2/commit/ac3f71f) (2026-12-31) and the changes below. We understand that upstream focuses on matching the original game. We keep extra APIs and performance changes here.
 
 | Change | Use and effect on game results | Upstream status |
 | --- | --- | --- |
@@ -17,4 +17,4 @@
 
 ## Upstream changes missing here
 
-Besides the removals above, upstream checks state chunk offsets before moving the reader, shares the link removal code and reformats the ANSI temporary directory test. Its object lifetime test covers table growth and ID reuse independently of the cursor.
+Upstream removed four of our changes on 2026-12-29. Each is back as a revert of the removal: `974e172` (unpacked files), `2a21800` (media loading), `36642ac` (profiling) and `7adf072` (new objects). Nothing else is missing.
